@@ -135,7 +135,7 @@ export const SmartReorderPage: React.FC<SmartReorderPageProps> = ({
             İsrafı kaynağında önleyelim
           </h1>
           <p className="text-[15px] font-medium text-[#4A5A50] mt-1">
-            Perishable Newsvendor modeli ve RL indirim kurtarma oranları ile her şube-ürün için optimum sipariş miktarı (`Q*`) ve yeniden sipariş noktası (`ROP`).
+            Perishable Newsvendor modeli ve RL indirim kurtarma oranları ile her şube-ürün için optimum sipariş miktarı (Q*) ve yeniden sipariş noktası (ROP).
           </p>
         </div>
 
@@ -211,8 +211,8 @@ export const SmartReorderPage: React.FC<SmartReorderPageProps> = ({
               Yüksek fireli kategorilerde sipariş miktarı kontrollü biçimde aşağı çekilirken kritik stokout korunur.
             </p>
           </div>
-          <div className="h-[290px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-[290px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height={290}>
               <BarChart
                 data={chartData}
                 margin={{ top: 8, right: 16, left: 0, bottom: 8 }}
@@ -233,11 +233,13 @@ export const SmartReorderPage: React.FC<SmartReorderPageProps> = ({
                   dataKey="Mevcut Ort. Sipariş"
                   fill="#D6C7A9"
                   radius={[8, 8, 0, 0]}
+                  isAnimationActive={false}
                 />
                 <Bar
                   dataKey="Önerilen Newsvendor"
                   fill="#2F7D4F"
                   radius={[8, 8, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>

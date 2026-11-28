@@ -363,15 +363,15 @@ export const DigitalTwinPage: React.FC = () => {
       ) : (
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Grafik 1: Kümülatif Fire Adedi */}
-          <div className="eq-card p-6">
+          <div className="eq-card p-6 min-w-0">
             <h3 className="text-[17px] font-extrabold text-[#1F4D36]">
               Kümülatif Fire Adedi (3 Senaryo)
             </h3>
             <p className="text-[12px] font-semibold text-[#4A5A50] mb-3">
               EQUORA Tam Döngü (yeşil), 60 gün sonunda fireyi %51,15 azaltır.
             </p>
-            <div className="h-[260px]">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-[260px] w-full min-w-0">
+              <ResponsiveContainer width="100%" height={260}>
                 <LineChart data={state?.daily_series ?? []}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#EADFC8" />
                   <XAxis dataKey="day_idx" tick={{ fill: "#4A5A50", fontSize: 12 }} />
@@ -386,6 +386,7 @@ export const DigitalTwinPage: React.FC = () => {
                     strokeDasharray="5 5"
                     strokeWidth={2}
                     dot={false}
+                    isAnimationActive={false}
                   />
                   <Line
                     type="monotone"
@@ -394,6 +395,7 @@ export const DigitalTwinPage: React.FC = () => {
                     stroke="#F08A3C"
                     strokeWidth={2.5}
                     dot={false}
+                    isAnimationActive={false}
                   />
                   <Line
                     type="monotone"
@@ -402,6 +404,7 @@ export const DigitalTwinPage: React.FC = () => {
                     stroke="#2F7D4F"
                     strokeWidth={3}
                     dot={false}
+                    isAnimationActive={false}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -409,15 +412,15 @@ export const DigitalTwinPage: React.FC = () => {
           </div>
 
           {/* Grafik 2: Kümülatif Sosyal-Ekonomik Değer */}
-          <div className="eq-card p-6">
+          <div className="eq-card p-6 min-w-0">
             <h3 className="text-[17px] font-extrabold text-[#1F4D36]">
               Kümülatif Sosyal-Ekonomik Değer (₺)
             </h3>
             <p className="text-[12px] font-semibold text-[#4A5A50] mb-3">
               Net kâr + EQUORA komisyonu + karbon gölge değeri toplamı.
             </p>
-            <div className="h-[260px]">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-[260px] w-full min-w-0">
+              <ResponsiveContainer width="100%" height={260}>
                 <LineChart data={state?.daily_series ?? []}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#EADFC8" />
                   <XAxis dataKey="day_idx" tick={{ fill: "#4A5A50", fontSize: 12 }} />
@@ -435,6 +438,7 @@ export const DigitalTwinPage: React.FC = () => {
                     strokeDasharray="5 5"
                     strokeWidth={2}
                     dot={false}
+                    isAnimationActive={false}
                   />
                   <Line
                     type="monotone"
@@ -443,6 +447,7 @@ export const DigitalTwinPage: React.FC = () => {
                     stroke="#F08A3C"
                     strokeWidth={2.5}
                     dot={false}
+                    isAnimationActive={false}
                   />
                   <Line
                     type="monotone"
@@ -451,6 +456,7 @@ export const DigitalTwinPage: React.FC = () => {
                     stroke="#2F7D4F"
                     strokeWidth={3}
                     dot={false}
+                    isAnimationActive={false}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -458,15 +464,15 @@ export const DigitalTwinPage: React.FC = () => {
           </div>
 
           {/* Grafik 3: Kümülatif Önlenen CO2 (ton) */}
-          <div className="eq-card p-6">
+          <div className="eq-card p-6 min-w-0">
             <h3 className="text-[17px] font-extrabold text-[#1F4D36]">
               Kümülatif Önlenen Karbon Salımı (ton CO₂e)
             </h3>
             <p className="text-[12px] font-semibold text-[#4A5A50] mb-3">
               Baseline senaryosuna kıyasla engellenen toplam sera gazı salımı.
             </p>
-            <div className="h-[260px]">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-[260px] w-full min-w-0">
+              <ResponsiveContainer width="100%" height={260}>
                 <AreaChart data={state?.daily_series ?? []}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#EADFC8" />
                   <XAxis dataKey="day_idx" tick={{ fill: "#4A5A50", fontSize: 12 }} />
@@ -481,6 +487,7 @@ export const DigitalTwinPage: React.FC = () => {
                     fill="#FDE3CC"
                     fillOpacity={0.55}
                     strokeWidth={2}
+                    isAnimationActive={false}
                   />
                   <Area
                     type="monotone"
@@ -490,6 +497,7 @@ export const DigitalTwinPage: React.FC = () => {
                     fill="#8FD3A8"
                     fillOpacity={0.55}
                     strokeWidth={2.5}
+                    isAnimationActive={false}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -497,15 +505,15 @@ export const DigitalTwinPage: React.FC = () => {
           </div>
 
           {/* Grafik 4: Günlük Stockout (%) */}
-          <div className="eq-card p-6">
+          <div className="eq-card p-6 min-w-0">
             <h3 className="text-[17px] font-extrabold text-[#1F4D36]">
               Günlük Yok Satma (Stockout) Oranı (%)
             </h3>
             <p className="text-[12px] font-semibold text-[#4A5A50] mb-3">
               Sipariş azaltımında müşteri hizmet seviyesinin %3 bandı altında korunması.
             </p>
-            <div className="h-[260px]">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-[260px] w-full min-w-0">
+              <ResponsiveContainer width="100%" height={260}>
                 <LineChart data={state?.daily_series ?? []}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#EADFC8" />
                   <XAxis dataKey="day_idx" tick={{ fill: "#4A5A50", fontSize: 12 }} />
@@ -523,6 +531,7 @@ export const DigitalTwinPage: React.FC = () => {
                     strokeDasharray="5 5"
                     strokeWidth={2}
                     dot={false}
+                    isAnimationActive={false}
                   />
                   <Line
                     type="monotone"
@@ -531,6 +540,7 @@ export const DigitalTwinPage: React.FC = () => {
                     stroke="#F08A3C"
                     strokeWidth={2}
                     dot={false}
+                    isAnimationActive={false}
                   />
                   <Line
                     type="monotone"
@@ -539,6 +549,7 @@ export const DigitalTwinPage: React.FC = () => {
                     stroke="#1F4D36"
                     strokeWidth={2.5}
                     dot={false}
+                    isAnimationActive={false}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -635,7 +646,7 @@ export const DigitalTwinPage: React.FC = () => {
                   )}
                 </div>
                 <h3 className="text-[18px] font-extrabold text-[#1F4D36] mt-1.5">
-                  Kapalı Döngü Yeniden Eğitim (Retrain) Kanıtı — `hurdle_v1` vs `hurdle_v2_adapted`
+                  Kapalı Döngü Yeniden Eğitim (Retrain) Kanıtı — Statik v1 vs Adaptif v2
                 </h3>
                 <p className="text-[13px] font-semibold text-[#4A5A50]">
                   Gün 1..30 yeni rejim verisi (%100 ağırlık) + tarihsel eğitim (%30 ağırlık) harmanıyla eğitilip, Gün 31..60 (DTE 2..4) Out-of-Time penceresinde test edilmiştir.
@@ -742,8 +753,8 @@ export const DigitalTwinPage: React.FC = () => {
 
           {driftChartData.length > 0 && (
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
-              <div className="lg:col-span-2 h-[240px]">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="lg:col-span-2 h-[240px] w-full min-w-0">
+                <ResponsiveContainer width="100%" height={240}>
                   <LineChart data={driftChartData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#EADFC8" />
                     <XAxis dataKey="week" tick={{ fill: "#4A5A50", fontSize: 11 }} />
@@ -755,12 +766,14 @@ export const DigitalTwinPage: React.FC = () => {
                       dataKey="PSI (risk_index)"
                       stroke="#C2410C"
                       strokeWidth={2.5}
+                      isAnimationActive={false}
                     />
                     <Line
                       type="monotone"
                       dataKey="PR-AUC"
                       stroke="#2F7D4F"
                       strokeWidth={2.5}
+                      isAnimationActive={false}
                     />
                   </LineChart>
                 </ResponsiveContainer>

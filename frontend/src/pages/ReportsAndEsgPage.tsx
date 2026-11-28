@@ -142,7 +142,7 @@ export const ReportsAndEsgPage: React.FC = () => {
                 Faz 1 &amp; 1.5 · Risk Tahmini
               </span>
               <h2 className="text-[20px] font-extrabold text-[#1F4D36] mt-2">
-                Hurdle (`log1p_l2`) vs Tweedie (`p*={hurdleVsTweedie?.tweedie?.best_variance_power ?? 1.4}`)
+                Hurdle (log1p_l2) vs Tweedie (p*={hurdleVsTweedie?.tweedie?.best_variance_power ?? 1.4})
               </h2>
             </div>
             <Award className="w-6 h-6 text-[#2F7D4F] shrink-0" />
@@ -268,8 +268,8 @@ export const ReportsAndEsgPage: React.FC = () => {
               5.000 test gözlemi üzerinde ortalama mutlak SHAP katkı payı (%).
             </p>
           </div>
-          <div className="h-[295px]">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-[295px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height={295}>
               <BarChart
                 data={shapTop10}
                 layout="vertical"
@@ -288,7 +288,7 @@ export const ReportsAndEsgPage: React.FC = () => {
                   tick={{ fill: "#1F4D36", fontSize: 11, fontWeight: 700 }}
                 />
                 <Tooltip formatter={(val) => `%${Number(val).toFixed(2)} katkı`} />
-                <Bar dataKey="sharePct" radius={[0, 8, 8, 0]}>
+                <Bar dataKey="sharePct" radius={[0, 8, 8, 0]} isAnimationActive={false}>
                   {shapTop10.map((entry: any, index: number) => (
                     <Cell
                       key={entry.feature}
@@ -360,8 +360,8 @@ export const ReportsAndEsgPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
-          <div className="h-[280px]">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-[280px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height={280}>
               <BarChart
                 data={rlChartData}
                 margin={{ top: 8, right: 16, left: 0, bottom: 20 }}
@@ -390,6 +390,7 @@ export const ReportsAndEsgPage: React.FC = () => {
                   dataKey="socialEconM"
                   name="Sosyal-Ekonomik (M₺)"
                   radius={[8, 8, 0, 0]}
+                  isAnimationActive={false}
                 >
                   {rlChartData.map((entry: any) => (
                     <Cell
@@ -526,8 +527,8 @@ export const ReportsAndEsgPage: React.FC = () => {
           <p className="text-[12px] font-semibold text-[#4A5A50] mb-3">
             Et &amp; Tavuk ile Süt Ürünleri yüksek karbon yoğunluğu nedeniyle çevresel etkinin lokomotifidir.
           </p>
-          <div className="h-[240px]">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-[240px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height={240}>
               <BarChart
                 data={esgCategoryData}
                 layout="vertical"
@@ -553,6 +554,7 @@ export const ReportsAndEsgPage: React.FC = () => {
                   name="Önlenebilir CO₂e (kg)"
                   fill="#2F7D4F"
                   radius={[0, 8, 8, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>

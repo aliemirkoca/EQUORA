@@ -176,7 +176,7 @@ export const DonationPoolPreviewPage: React.FC<DonationPoolPreviewPageProps> = (
             Bağış havuzu — teslim almaya hazır gıdalar
           </h1>
           <p className="text-[15px] font-medium text-[#4A5A50] mt-1">
-            Faz 2A dinamik indirim penceresi sonrasında elde kalması öngörülen (`expected_residual_qty`) ve yöneticilerce bağışa ayrılan canlı şube stoğu.
+            Faz 2A dinamik indirim penceresi sonrasında elde kalması öngörülen artık havuzu ve yöneticilerce bağışa ayrılan canlı şube stoğu.
           </p>
         </div>
       </section>

@@ -429,9 +429,10 @@ export const RiskAndPricingPage: React.FC<RiskAndPricingPageProps> = ({
                 const isExpanded = expandedBatchId === item.batch_id;
                 const isOverrideOpen = overrideOpenBatchId === item.batch_id;
                 const isBusy = busyBatchId === item.batch_id;
-                const cf0 = item.counterfactual_summary?.discount_0_pct;
+                const cf0 = item.counterfactual_summary?.no_discount;
                 const cfRec = item.counterfactual_summary?.recommended;
-                const cfDelta = item.counterfactual_summary?.delta;
+                const deltaSales = Number(item.counterfactual_summary?.delta_sales_qty ?? 0);
+                const deltaNetTl = Number(item.counterfactual_summary?.delta_net_value_tl ?? 0);
 
                 return (
                   <article key={item.batch_id} className="py-4 first:pt-4 last:pb-1">
@@ -678,21 +679,22 @@ export const RiskAndPricingPage: React.FC<RiskAndPricingPageProps> = ({
 
                             <div className="mt-3 pt-2.5 border-t border-[#EADFC8] flex flex-wrap items-center justify-between gap-2 text-[12px] font-bold text-[#4A5A50]">
                               <span>
-                                Beklenen satış artışı:{" "}
+                                Ek satış:{" "}
                                 <strong className="text-[#2F7D4F]">
-                                  +{formatNumber(Number(cfDelta?.extra_sales_units ?? 0), 1)} adet
+                                  +{formatNumber(deltaSales, 1)} adet
+                                </strong>
+                              </span>
+                              <span>
+                                Net değer:{" "}
+                                <strong className="text-[#2F7D4F]">
+                                  {deltaNetTl >= 0 ? "+" : ""}
+                                  {formatTL(deltaNetTl, 1)}
                                 </strong>
                               </span>
                               <span>
                                 Önlenen CO₂e:{" "}
                                 <strong className="text-[#2F7D4F]">
                                   {formatNumber(item.expected_prevented_co2_kg, 2)} kg
-                                </strong>
-                              </span>
-                              <span>
-                                Komisyon (%8):{" "}
-                                <strong className="text-[#1F4D36]">
-                                  {formatTL(item.expected_commission_tl, 2)}
                                 </strong>
                               </span>
                             </div>

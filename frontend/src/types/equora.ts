@@ -30,26 +30,26 @@ export interface ShapReasonItem {
 }
 
 export interface CounterfactualSummary {
-  discount_0_pct?: {
+  window_days?: number;
+  no_discount?: {
+    discount_rate?: number;
     expected_sales_qty?: number;
     expected_residual_qty?: number;
-    expected_revenue_tl?: number;
-    expected_waste_co2_kg?: number;
+    expected_gross_revenue_tl?: number;
+    expected_residual_co2_kg?: number;
   };
   recommended?: {
     discount_rate?: number;
     expected_sales_qty?: number;
     expected_residual_qty?: number;
-    expected_revenue_tl?: number;
+    expected_gross_revenue_tl?: number;
     expected_commission_tl?: number;
-    expected_prevented_co2_kg?: number;
+    expected_residual_co2_kg?: number;
   };
-  delta?: {
-    extra_sales_units?: number;
-    waste_avoided_units?: number;
-    revenue_delta_tl?: number;
-    prevented_co2_kg?: number;
-  };
+  delta_sales_qty?: number;
+  delta_waste_reduced_qty?: number;
+  delta_net_value_tl?: number;
+  delta_co2_saved_kg?: number;
   [key: string]: unknown;
 }
 

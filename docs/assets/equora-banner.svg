@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="EQUORA — Akıllı Gıda Kurtarma, Dinamik Fiyatlama ve Kapalı Döngü Market İkizi">
+  <defs>
+    <linearGradient id="eqBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1F4D36" />
+      <stop offset="65%" stop-color="#1A422E" />
+      <stop offset="100%" stop-color="#143525" />
+    </linearGradient>
+    <clipPath id="bannerClip">
+      <rect x="0" y="0" width="1280" height="320" rx="24" ry="24" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#bannerClip)">
+    <!-- Koyu Orman Yeşili Ana Arka Plan -->
+    <rect x="0" y="0" width="1280" height="320" rx="24" ry="24" fill="url(#eqBgGrad)" />
+
+    <!-- İnce sıcak çerçeve vurgusu -->
+    <rect x="1.5" y="1.5" width="1277" height="317" rx="23" ry="23" fill="none" stroke="#8FD3A8" stroke-opacity="0.18" stroke-width="2" />
+
+    <!-- Sağ üst dekoratif büyük çift yaprak filigranı (Main.dc.html birebir path) -->
+    <g transform="translate(1115, 255) scale(2.85)" opacity="0.10">
+      <g transform="rotate(-32, 0, 0)">
+        <path d="M 0,0 C -34,-26 -34,-74 0,-94 C 24,-70 24,-26 0,0 Z" fill="#FFFFFF" />
+      </g>
+      <g transform="rotate(32, 0, 0)">
+        <path d="M 0,0 C 34,-26 34,-74 0,-94 C -24,-70 -24,-26 0,0 Z" fill="#FFFFFF" />
+      </g>
+      <circle cx="0" cy="-60" r="9" fill="#FFFFFF" />
+    </g>
+
+    <!-- Sol üst canlı çift yaprak EQUORA logosu -->
+    <g transform="translate(106, 152) scale(0.95)">
+      <g transform="rotate(-32, 0, 0)">
+        <path d="M 0,0 C -34,-26 -34,-74 0,-94 C 24,-70 24,-26 0,0 Z" fill="#8FD3A8" />
+      </g>
+      <g transform="rotate(32, 0, 0)">
+        <path d="M 0,0 C 34,-26 34,-74 0,-94 C -24,-70 -24,-26 0,0 Z" fill="#F08A3C" />
+      </g>
+      <circle cx="0" cy="-60" r="9" fill="#FBF6EC" />
+    </g>
+
+    <!-- Üst kategori etiketi -->
+    <rect x="180" y="48" width="330" height="28" rx="14" fill="#FFFFFF" fill-opacity="0.12" stroke="#8FD3A8" stroke-opacity="0.28" stroke-width="1" />
+    <text x="196" y="67" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="12.5" font-weight="800" letter-spacing="1.4" fill="#8FD3A8">
+      EQUITY &amp; RESOURCE ALLOCATION · B2B AI
+    </text>
+
+    <!-- Ana EQUORA başlığı -->
+    <text x="180" y="138" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="56" font-weight="800" letter-spacing="13" fill="#FBF6EC">
+      EQUORA
+    </text>
+
+    <!-- Alt slogan -->
+    <text x="180" y="176" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="20" font-weight="700" fill="#CFE3D6">
+      Çöpe gitmeden kurtaralım — Akıllı Gıda Kurtarma, Dinamik Fiyatlama &amp; Market İkizi
+    </text>
+
+    <!-- Ayırıcı ince çizgi -->
+    <line x1="64" y1="214" x2="1000" y2="214" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1" />
+
+    <!-- Alt 4 etki rozeti (pill) -->
+    <!-- Pill 1 -->
+    <g transform="translate(64, 236)">
+      <rect width="210" height="48" rx="14" fill="#FFFFFF" fill-opacity="0.10" stroke="#8FD3A8" stroke-opacity="0.30" stroke-width="1" />
+      <circle cx="22" cy="24" r="5" fill="#8FD3A8" />
+      <text x="38" y="29" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="800" fill="#FBF6EC">
+        -%51.2 Fire Azalımı
+      </text>
+    </g>
+
+    <!-- Pill 2 -->
+    <g transform="translate(290, 236)">
+      <rect width="234" height="48" rx="14" fill="#FFFFFF" fill-opacity="0.10" stroke="#8FD3A8" stroke-opacity="0.30" stroke-width="1" />
+      <circle cx="22" cy="24" r="5" fill="#8FD3A8" />
+      <text x="38" y="29" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="800" fill="#FBF6EC">
+        75.2 Ton Önlenen CO₂e
+      </text>
+    </g>
+
+    <!-- Pill 3 -->
+    <g transform="translate(540, 236)">
+      <rect width="286" height="48" rx="14" fill="#FFFFFF" fill-opacity="0.10" stroke="#F08A3C" stroke-opacity="0.40" stroke-width="1" />
+      <circle cx="22" cy="24" r="5" fill="#F08A3C" />
+      <text x="38" y="29" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="800" fill="#FBF6EC">
+        +₺758K Sosyal-Ekonomik Değer
+      </text>
+    </g>
+
+    <!-- Pill 4 -->
+    <g transform="translate(842, 236)">
+      <rect width="228" height="48" rx="14" fill="#FFFFFF" fill-opacity="0.10" stroke="#8FD3A8" stroke-opacity="0.30" stroke-width="1" />
+      <circle cx="22" cy="24" r="5" fill="#8FD3A8" />
+      <text x="38" y="29" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="800" fill="#FBF6EC">
+        0 Monotonluk İhlali
+      </text>
+    </g>
+  </g>
+</svg>
