@@ -287,6 +287,7 @@ class EquoraHurdleModel:
         X_val_pos: np.ndarray,
         y_val_pos: np.ndarray,
         rem_val_pos: np.ndarray,
+        sample_weight_pos: np.ndarray | None = None,
     ) -> tuple[LGBMRegressor, float, dict[str, Any]]:
         """Belirtilen hedef/kayıp stratejisiyle Aşama 2 koşullu regresörünü eğitir."""
         params = dict(self.config.LGBM_REGRESSOR_PARAMS)
@@ -312,28 +313,34 @@ class EquoraHurdleModel:
             raise ValueError(f"Desteklenmeyen REGRESSOR_TARGET_MODE: {mode!r}")
 
         reg = LGBMRegressor(**params)
-        reg.fit(
-            X_train_pos,
-            y_tr_fit,
-            eval_X=X_val_pos,
-            eval_y=y_va_fit,
-            categorical_feature=self.categorical_feature_indices,
-            callbacks=[
+        fit_kwargs: dict[str, Any] = {
+            "eval_X": X_val_pos,
+            "eval_y": y_va_fit,
+            "categorical_feature": self.categorical_feature_indices,
+            "callbacks": [
                 lgb.early_stopping(
                     stopping_rounds=self.config.EARLY_STOPPING_ROUNDS,
                     verbose=False,
                 )
             ],
-        )
+        }
+        if sample_weight_pos is not None:
+            fit_kwargs["sample_weight"] = sample_weight_pos
+
+        reg.fit(X_train_pos, y_tr_fit, **fit_kwargs)
 
         # log1p ters dönüşümünde Jensen eşitsizliği yanlılığını gidermek için
-        # Duan Smearing faktörü: phi = mean(exp(eps_train))
+        # Duan Smearing faktörü: phi = weighted_mean(exp(eps_train))
         # Z = log(1 + Y) => E[Y | X] = exp(Z_hat) * phi - 1
         smearing = 1.0
         if mode == "log1p_l2":
             tr_pred_log = reg.predict(X_train_pos).astype(np.float64)
             residuals = y_tr_fit - tr_pred_log
-            smearing = float(np.mean(np.exp(np.clip(residuals, -5.0, 5.0))))
+            exp_res = np.exp(np.clip(residuals, -5.0, 5.0))
+            if sample_weight_pos is not None and float(np.sum(sample_weight_pos)) > 0:
+                smearing = float(np.average(exp_res, weights=sample_weight_pos))
+            else:
+                smearing = float(np.mean(exp_res))
             val_pred_log = reg.predict(X_val_pos).astype(np.float64)
             val_pred_raw = np.exp(val_pred_log) * smearing - 1.0
         else:
@@ -359,16 +366,23 @@ class EquoraHurdleModel:
         self,
         train_df: pl.DataFrame,
         val_df: pl.DataFrame,
+        sample_weight: np.ndarray | None = None,
     ) -> list[dict[str, Any]]:
         """4 koşullu regresör stratejisini (`raw_l2`, `log1p_l2`, `raw_l1`, `poisson`) yarıştırır.
 
         En düşük Validation WAPE veren aday otomatik seçilerek `self.regressor` olarak atanır.
         """
+        pos_mask = (train_df["final_waste_qty"].to_numpy() > 0)
         train_pos_df = train_df.filter(pl.col("final_waste_qty") > 0)
         val_pos_df = val_df.filter(pl.col("final_waste_qty") > 0)
 
         X_train_pos = self._to_feature_matrix(train_pos_df)
         y_train_pos = train_pos_df["final_waste_qty"].to_numpy().astype(np.float64)
+        sw_pos = (
+            np.asarray(sample_weight, dtype=np.float64)[pos_mask]
+            if sample_weight is not None
+            else None
+        )
 
         X_val_pos = self._to_feature_matrix(val_pos_df)
         y_val_pos = val_pos_df["final_waste_qty"].to_numpy().astype(np.float64)
@@ -394,6 +408,7 @@ class EquoraHurdleModel:
                 X_val_pos=X_val_pos,
                 y_val_pos=y_val_pos,
                 rem_val_pos=rem_val_pos,
+                sample_weight_pos=sw_pos,
             )
             results.append(summary)
             if summary["val_wape"] < best_wape:
@@ -418,6 +433,7 @@ class EquoraHurdleModel:
         self,
         train_df: pl.DataFrame,
         val_df: pl.DataFrame,
+        sample_weight: np.ndarray | None = None,
     ) -> dict[str, Any]:
         """Hurdle modelinin her iki aşamasını erken durdurma ve kalibrasyonla eğitir."""
         if not self.feature_columns:
@@ -434,19 +450,21 @@ class EquoraHurdleModel:
         # AŞAMA 1 — Risk Sınıflandırıcı (Tüm eğitim satırları) + Kalibrasyon
         # ---------------------------------------------------------------------
         self.classifier = LGBMClassifier(**self.config.LGBM_CLASSIFIER_PARAMS)
-        self.classifier.fit(
-            X_train,
-            y_cls_train,
-            eval_X=X_val,
-            eval_y=y_cls_val,
-            categorical_feature=self.categorical_feature_indices,
-            callbacks=[
+        clf_fit_kwargs: dict[str, Any] = {
+            "eval_X": X_val,
+            "eval_y": y_cls_val,
+            "categorical_feature": self.categorical_feature_indices,
+            "callbacks": [
                 lgb.early_stopping(
                     stopping_rounds=self.config.EARLY_STOPPING_ROUNDS,
                     verbose=False,
                 )
             ],
-        )
+        }
+        if sample_weight is not None:
+            clf_fit_kwargs["sample_weight"] = np.asarray(sample_weight, dtype=np.float64)
+
+        self.classifier.fit(X_train, y_cls_train, **clf_fit_kwargs)
 
         # Validation üzerinde sızıntısız olasılık kalibrasyonu (Brier iyileşirse aktif)
         self.calibration_val_metrics = self._fit_calibrator(val_df)
@@ -454,7 +472,11 @@ class EquoraHurdleModel:
         # ---------------------------------------------------------------------
         # AŞAMA 2 — Koşullu Fire Regresörü (Yalnızca final_waste_qty > 0 satırlar)
         # ---------------------------------------------------------------------
-        ablation_results = self.fit_regressor_ablation(train_df=train_df, val_df=val_df)
+        ablation_results = self.fit_regressor_ablation(
+            train_df=train_df,
+            val_df=val_df,
+            sample_weight=sample_weight,
+        )
         assert self.regressor is not None
 
         train_pos_count = train_df.filter(pl.col("final_waste_qty") > 0).height

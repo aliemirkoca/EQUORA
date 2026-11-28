@@ -1,0 +1,157 @@
+{
+  "model_version": "hurdle_v2_adapted",
+  "trained_at_utc": "2026-11-28T19:48:58.913463+00:00",
+  "random_state": 42,
+  "feature_columns": [
+    "upstream_fefo_qty",
+    "effective_stock_qty",
+    "active_batch_count",
+    "remaining_qty",
+    "initial_in_qty",
+    "daily_out_qty",
+    "days_to_expiry",
+    "remaining_ratio",
+    "life_ratio",
+    "days_since_in",
+    "vel_3d",
+    "vel_7d",
+    "vel_14d",
+    "vel_std_7d",
+    "demand_momentum",
+    "days_of_cover",
+    "risk_index",
+    "lag1_discount_rate",
+    "rolling_3d_avg_discount",
+    "day_of_week",
+    "is_weekend",
+    "is_payday_window",
+    "weekend_days_left",
+    "category_code",
+    "store_id",
+    "unit_price",
+    "shelf_life_days"
+  ],
+  "categorical_features": [
+    "category_code",
+    "store_id"
+  ],
+  "categorical_feature_indices": [
+    23,
+    24
+  ],
+  "train_rows_all": 39670,
+  "val_rows_all": 1652,
+  "train_rows_positive_waste": 23945,
+  "val_rows_positive_waste": 720,
+  "classifier_best_iteration": 31,
+  "regressor_best_iteration": 108,
+  "calibrator_active": true,
+  "calibration_method": "isotonic",
+  "calibration_val_metrics": {
+    "active": true,
+    "method": "isotonic",
+    "val_cal_rows": 974,
+    "val_check_rows": 678,
+    "brier_raw": 0.22261,
+    "brier_calibrated": 0.18921,
+    "brier_improvement": 0.03339,
+    "ece_10bin_raw": 0.22822,
+    "ece_10bin_calibrated": 0.14142,
+    "ece_improvement": 0.0868
+  },
+  "regressor_target_mode": "log1p_l2",
+  "duan_smearing_factor": 1.155023,
+  "regressor_ablation_results": [
+    {
+      "mode": "raw_l2",
+      "val_mae": 6.3454,
+      "val_rmse": 8.3094,
+      "val_wape": 0.536,
+      "val_wape_pct": 53.6,
+      "duan_smearing": 1.0,
+      "best_iteration": 33,
+      "selected": false
+    },
+    {
+      "mode": "log1p_l2",
+      "val_mae": 6.0243,
+      "val_rmse": 8.3005,
+      "val_wape": 0.5089,
+      "val_wape_pct": 50.89,
+      "duan_smearing": 1.15502,
+      "best_iteration": 108,
+      "selected": true
+    },
+    {
+      "mode": "raw_l1",
+      "val_mae": 6.0742,
+      "val_rmse": 8.2049,
+      "val_wape": 0.5131,
+      "val_wape_pct": 51.31,
+      "duan_smearing": 1.0,
+      "best_iteration": 42,
+      "selected": false
+    },
+    {
+      "mode": "poisson",
+      "val_mae": 6.1291,
+      "val_rmse": 8.3736,
+      "val_wape": 0.5178,
+      "val_wape_pct": 51.78,
+      "duan_smearing": 1.0,
+      "best_iteration": 371,
+      "selected": false
+    }
+  ],
+  "classifier_params": {
+    "objective": "binary",
+    "metric": [
+      "binary_logloss",
+      "average_precision"
+    ],
+    "boosting_type": "gbdt",
+    "n_estimators": 1000,
+    "learning_rate": 0.03,
+    "num_leaves": 31,
+    "max_depth": -1,
+    "min_child_samples": 30,
+    "subsample": 0.8,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.8,
+    "reg_alpha": 0.1,
+    "reg_lambda": 1.0,
+    "random_state": 42,
+    "n_jobs": -1,
+    "verbose": -1
+  },
+  "regressor_params": {
+    "objective": "regression",
+    "metric": [
+      "rmse",
+      "mae"
+    ],
+    "boosting_type": "gbdt",
+    "n_estimators": 1000,
+    "learning_rate": 0.03,
+    "num_leaves": 31,
+    "max_depth": -1,
+    "min_child_samples": 20,
+    "subsample": 0.8,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.8,
+    "reg_alpha": 0.1,
+    "reg_lambda": 1.0,
+    "random_state": 42,
+    "n_jobs": -1,
+    "verbose": -1
+  },
+  "adaptation_scheme": {
+    "scenario": "EQUORA_FULL",
+    "hist_rows": 34360,
+    "hist_weight": 0.3,
+    "new_regime_train_rows": 5310,
+    "new_regime_val_rows": 1652,
+    "new_regime_weight": 1.0,
+    "split_day": 30
+  }
+}

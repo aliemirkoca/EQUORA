@@ -24,11 +24,14 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
+os.environ.setdefault("KERAS_HOME", str(Path(tempfile.gettempdir()) / "keras_cache"))
 os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
@@ -149,6 +152,7 @@ class EquoraDigitalTwin:
         crn_demand_seeds: dict[tuple[int, int, int], int],
         crn_order_jitters: dict[tuple[int, int, int], float],
         drift_monitor: DriftMonitor | None = None,
+        collect_training_samples: bool = False,
     ) -> None:
         self.scenario = scenario
         self.twin_config = twin_config
@@ -167,6 +171,7 @@ class EquoraDigitalTwin:
         self.crn_demand_seeds = crn_demand_seeds
         self.crn_order_jitters = crn_order_jitters
         self.drift_monitor = drift_monitor
+        self.collect_training_samples = bool(collect_training_samples)
 
         self._feature_index = {
             name: idx for idx, name in enumerate(self.hurdle_model.feature_columns)
@@ -183,6 +188,9 @@ class EquoraDigitalTwin:
         self.disc_hist: dict[tuple[int, int], deque[float]] = {}
         self.daily_history: list[DailyTwinSnapshot] = []
         self._batch_seq: int = 0
+        # Kapalı döngü yeniden eğitim (MLOps Retrain) için yeni rejim örnek tamponları
+        self._pending_regime_samples: dict[str, list[dict[str, Any]]] = {}
+        self._closed_regime_samples: list[dict[str, Any]] = []
 
     def initialize_state(
         self,
@@ -219,6 +227,28 @@ class EquoraDigitalTwin:
             k: deque(list(v)[-3:], maxlen=3) for k, v in initial_disc_hist.items()
         }
         self.daily_history = []
+        self._pending_regime_samples = {}
+        self._closed_regime_samples = []
+
+    def _finalize_regime_batch(self, batch_key: str, final_waste_qty: int, close_day_idx: int) -> None:
+        """Kapanan partinin bekleyen yeni-rejim özellik satırlarını kesin fire etiketiyle eşler."""
+        if not self.collect_training_samples:
+            return
+        rows = self._pending_regime_samples.pop(batch_key, None)
+        if not rows:
+            return
+        will_expire = 1 if final_waste_qty > 0 else 0
+        for row in rows:
+            row["final_waste_qty"] = int(final_waste_qty)
+            row["will_expire_unsold"] = int(will_expire)
+            row["close_day_idx"] = int(close_day_idx)
+            self._closed_regime_samples.append(row)
+
+    def export_closed_regime_df(self) -> pl.DataFrame:
+        """Kapalı döngüde kapanmış tüm yeni-rejim özellik + hedef satırlarını Polars DataFrame döndürür."""
+        if not self._closed_regime_samples:
+            return pl.DataFrame()
+        return pl.DataFrame(self._closed_regime_samples)
 
     def _compute_vel_stats(self, key: tuple[int, int]) -> tuple[float, float, float, float, float, float]:
         """Son 14 gün satış ve 3 gün gecikmeli indirim istatistiklerini hesaplar."""
@@ -247,6 +277,7 @@ class EquoraDigitalTwin:
         roll3_disc: float,
         sim_day: date,
         choose_rl_discount: bool,
+        day_idx: int | None = None,
     ) -> tuple[float, float, float, float, float]:
         """Tek bir parti için Faz 1 (p_hat, q_hat, w_hat, risk_index) ve opsiyonel RL indirimini üretir."""
         pmeta = self.products_meta[batch.product_id]
@@ -304,6 +335,20 @@ class EquoraDigitalTwin:
             x[idx] = feat_map.get(name, 0.0)
 
         p_hat, q_hat, w_hat = self.hurdle_model.predict_single_fast(x, rem)
+
+        # Kapalı döngü adaptif yeniden eğitim için 27 özellik vektörünü sakla (0 <= DTE <= 6)
+        if self.collect_training_samples and 0 <= dte <= 6:
+            sample_row: dict[str, Any] = {
+                "batch_id": batch.batch_key,
+                "first_in_date": batch.in_date,
+                "snapshot_date": sim_day,
+                "day_idx": int((day_idx + 1) if day_idx is not None else (self.current_day_idx + 1)),
+                "p_hat_v1": float(p_hat),
+                "q_hat_v1": float(q_hat),
+                "w_hat_v1": float(w_hat),
+            }
+            sample_row.update(feat_map)
+            self._pending_regime_samples.setdefault(batch.batch_key, []).append(sample_row)
 
         if not choose_rl_discount:
             return p_hat, q_hat, w_hat, risk_index, 0.0
@@ -433,6 +478,7 @@ class EquoraDigitalTwin:
                     day_waste_co2 += float(w_qty) * unit_co2
                     if self.drift_monitor is not None:
                         self.drift_monitor.record_batch_closed(self.scenario, b.batch_key, w_qty)
+                    self._finalize_regime_batch(b.batch_key, w_qty, close_day_idx=d_idx + 1)
                     b.remaining_qty = 0
                 elif b.remaining_qty > 0:
                     fresh_batches.append(b)
@@ -505,6 +551,7 @@ class EquoraDigitalTwin:
                     roll3_disc=roll3_disc,
                     sim_day=sim_day,
                     choose_rl_discount=use_rl_pricing,
+                    day_idx=d_idx,
                 )
                 # DriftMonitor kaydı: DTE 2..4 penceresindeki tüm partiler izlenir
                 if self.drift_monitor is not None and 2 <= dte <= 4:
@@ -586,6 +633,7 @@ class EquoraDigitalTwin:
                     # Parti SKT'den önce tamamen tükendi -> 0 fire ile kapandı
                     if self.drift_monitor is not None:
                         self.drift_monitor.record_batch_closed(self.scenario, b.batch_key, 0)
+                    self._finalize_regime_batch(b.batch_key, 0, close_day_idx=d_idx + 1)
                 else:
                     # Faz 2B hazırlığı: EQUORA senaryolarında DTE=1 gün sonu artık havuzu
                     if use_rl_pricing and (b.expiry_date - sim_day).days == 1:
@@ -665,6 +713,7 @@ class EquoraDigitalTwin:
         rl_config: RLPricingConfig,
         ml_config: MLConfig,
         smart_reorder_df: pl.DataFrame,
+        collect_training_samples: bool = False,
     ) -> tuple[dict[str, EquoraDigitalTwin], DriftMonitor, date]:
         """Tarihsel T_max son gününden 3 senaryo için birebir aynı CRN başlangıcını kurar."""
         products_df = pl.read_parquet(ml_config.products_parquet_path)
@@ -841,6 +890,7 @@ class EquoraDigitalTwin:
                 crn_demand_seeds=crn_seeds,
                 crn_order_jitters=crn_jitters,
                 drift_monitor=drift_monitor,
+                collect_training_samples=collect_training_samples,
             )
             twin.initialize_state(
                 start_date=sim_start_date,

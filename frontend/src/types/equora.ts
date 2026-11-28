@@ -1,0 +1,349 @@
+export type DataSource = "postgres" | "parquet";
+export type DemoRole = "executive" | "manager" | "partner_preview";
+export type PageKey = "risk" | "reorder" | "twin" | "reports" | "donation_preview";
+
+export interface StoreInfo {
+  store_id: number;
+  label: string;
+}
+
+export interface HealthResponse {
+  status: "ok";
+  data_source: DataSource;
+  snapshot_date: string | null;
+  stores: StoreInfo[];
+  active_batches: number;
+  smart_reorder_pairs: number;
+  twin_mode: "precomputed" | "live_interactive";
+}
+
+// ---------------------------------------------------------------------------
+// Ekran 1: Risk Tahmini & RL Dinamik İndirim + Human-in-the-Loop
+// ---------------------------------------------------------------------------
+export interface ShapReasonItem {
+  feature: string;
+  value: number;
+  shap: number;
+  reg_shap: number;
+  direction: string;
+  reason_tr: string;
+}
+
+export interface CounterfactualSummary {
+  discount_0_pct?: {
+    expected_sales_qty?: number;
+    expected_residual_qty?: number;
+    expected_revenue_tl?: number;
+    expected_waste_co2_kg?: number;
+  };
+  recommended?: {
+    discount_rate?: number;
+    expected_sales_qty?: number;
+    expected_residual_qty?: number;
+    expected_revenue_tl?: number;
+    expected_commission_tl?: number;
+    expected_prevented_co2_kg?: number;
+  };
+  delta?: {
+    extra_sales_units?: number;
+    waste_avoided_units?: number;
+    revenue_delta_tl?: number;
+    prevented_co2_kg?: number;
+  };
+  [key: string]: unknown;
+}
+
+export type ManagerBatchStatus = "PENDING" | "APPROVED" | "DONATED" | "OVERRIDDEN";
+
+export interface RiskRecommendationItem {
+  batch_id: string;
+  store_id: number;
+  store_label: string;
+  product_id: number;
+  product_name: string;
+  category: string;
+  snapshot_date: string;
+  expiry_date: string;
+  days_to_expiry: number;
+  remaining_qty: number;
+  unit_price: number;
+  waste_probability: number;
+  expected_waste_qty: number;
+  estimated_co2_kg: number;
+  recommended_action: string;
+  recommended_discount_rate: number;
+  expected_demand_lift: number;
+  expected_sales_qty: number;
+  expected_residual_qty: number;
+  expected_revenue_tl: number;
+  expected_commission_tl: number;
+  expected_prevented_co2_kg: number;
+  handoff_channel: string;
+  shap_top_reasons: ShapReasonItem[];
+  counterfactual_summary: CounterfactualSummary;
+  decision_explanation_tr: string;
+  manager_status: ManagerBatchStatus;
+  applied_discount_rate: number | null;
+  manager_note: string | null;
+  acted_at: string | null;
+}
+
+export interface RiskDashboardKpis {
+  total_active_batches: number;
+  at_risk_count: number;
+  discount_candidate_count: number;
+  rescueable_value_tl: number;
+  preventable_co2_kg: number;
+  donation_ready_units: number;
+  donation_ready_batches: number;
+  expected_commission_tl: number;
+  approved_count: number;
+}
+
+export interface RiskRecommendationsResponse {
+  data_source: DataSource;
+  snapshot_date: string | null;
+  kpis: RiskDashboardKpis;
+  categories: string[];
+  items: RiskRecommendationItem[];
+}
+
+export interface ManagerActionRequest {
+  batch_id: string;
+  action_type: "APPLY_DISCOUNT" | "SEND_TO_DONATION" | "OVERRIDE_DISCOUNT" | "RESET";
+  override_discount_rate?: number | null;
+  note?: string | null;
+}
+
+export interface ManagerActionResponse {
+  ok: boolean;
+  batch_id: string;
+  manager_status: ManagerBatchStatus;
+  applied_discount_rate: number | null;
+  acted_at: string;
+  data_source: DataSource;
+}
+
+export interface BulkApproveResponse {
+  ok: boolean;
+  approved_count: number;
+  batch_ids: string[];
+  data_source: DataSource;
+}
+
+// ---------------------------------------------------------------------------
+// Ekran 2: Akıllı Yeniden Sipariş (Perishable Newsvendor)
+// ---------------------------------------------------------------------------
+export interface SmartReorderItem {
+  entity_key: string;
+  as_of_date: string;
+  store_id: number;
+  store_label: string;
+  product_id: number;
+  product_name: string;
+  category: string;
+  unit_price: number;
+  shelf_life_days: number;
+  current_avg_order_qty: number;
+  recommended_order_qty: number;
+  recommended_reorder_point: number;
+  qty_change_pct: number;
+  historical_waste_rate: number;
+  stockout_day_rate: number;
+  critical_fractile: number;
+  expected_monthly_waste_saved: number;
+  expected_monthly_savings_tl: number;
+  expected_monthly_co2_saved_kg: number;
+  recommendation_reason_tr: string;
+  manager_status: "PENDING" | "APPROVED";
+  acted_at: string | null;
+}
+
+export interface SmartReorderCategorySummary {
+  category: string;
+  sku_store_pairs: number;
+  avg_current_order: number;
+  avg_recommended_order: number;
+  avg_qty_change_pct: number;
+  monthly_waste_saved: number;
+  monthly_savings_tl: number;
+  monthly_co2_saved_kg: number;
+}
+
+export interface SmartReorderKpis {
+  total_pairs: number;
+  avg_qty_change_pct: number;
+  total_monthly_waste_saved: number;
+  total_monthly_savings_tl: number;
+  total_monthly_co2_saved_kg: number;
+  approved_count: number;
+}
+
+export interface SmartReorderResponse {
+  data_source: DataSource;
+  as_of_date: string | null;
+  kpis: SmartReorderKpis;
+  categories: string[];
+  category_summary: SmartReorderCategorySummary[];
+  items: SmartReorderItem[];
+}
+
+// ---------------------------------------------------------------------------
+// Ekran 3: Kapalı Döngü Digital Twin & Drift İzleyici
+// ---------------------------------------------------------------------------
+export interface TwinScenarioSummary {
+  scenario: string;
+  total_gross_revenue_tl: number;
+  total_market_net_revenue_tl: number;
+  total_equora_commission_tl: number;
+  total_waste_units: number;
+  total_waste_tl?: number;
+  total_waste_co2_kg: number;
+  total_sold_units: number;
+  total_lost_sales_units: number;
+  avg_stockout_rate_pct: number;
+  total_social_aid_pool_units: number;
+  total_net_profit_tl: number;
+  total_social_economic_value_tl: number;
+  waste_reduction_vs_baseline_pct: number;
+  co2_saved_vs_baseline_kg: number;
+  net_profit_lift_vs_baseline_tl: number;
+  social_econ_lift_vs_baseline_tl: number;
+}
+
+export interface TwinDailyPoint {
+  day_idx: number;
+  sim_date: string;
+  baseline_cum_waste: number;
+  pricing_cum_waste: number;
+  full_cum_waste: number;
+  baseline_cum_co2_tons: number;
+  pricing_cum_co2_tons: number;
+  full_cum_co2_tons: number;
+  pricing_prevented_co2_tons: number;
+  full_prevented_co2_tons: number;
+  baseline_cum_net_profit_tl: number;
+  pricing_cum_net_profit_tl: number;
+  full_cum_net_profit_tl: number;
+  baseline_cum_social_econ_tl: number;
+  pricing_cum_social_econ_tl: number;
+  full_cum_social_econ_tl: number;
+  baseline_stockout_pct?: number;
+  pricing_stockout_pct?: number;
+  full_stockout_pct?: number;
+  baseline_social_aid_pool?: number;
+  pricing_social_aid_pool?: number;
+  full_social_aid_pool?: number;
+}
+
+export interface DriftWeeklyMetric {
+  week: number;
+  day_range: string;
+  evaluated_obs: number;
+  actual_waste_rate_pct: number;
+  psi_risk_index: number;
+  psi_vel_7d: number;
+  max_psi: number;
+  pr_auc: number | null;
+  roc_auc: number | null;
+  brier_score: number | null;
+  wape_pct: number | null;
+  prauc_drop_vs_ref: number | null;
+  retrain_recommended: boolean;
+}
+
+export interface DriftScenarioReport {
+  scenario: string;
+  reference_pr_auc: number;
+  total_matched_closed_obs: number;
+  max_weekly_psi: number;
+  min_weekly_pr_auc: number | null;
+  max_prauc_drop: number | null;
+  avg_weekly_wape_pct: number | null;
+  retrain_recommended: boolean;
+  weekly_metrics: DriftWeeklyMetric[];
+}
+
+export interface TwinStateResponse {
+  mode: "precomputed" | "live_interactive";
+  data_source: DataSource;
+  current_day: number;
+  max_days: number;
+  sim_start_date: string | null;
+  sim_end_date: string | null;
+  total_negative_stock_count: number;
+  scenario_summaries: TwinScenarioSummary[];
+  daily_series: TwinDailyPoint[];
+  drift_reports: Record<string, DriftScenarioReport>;
+}
+
+export interface RetrainMetricsWindow {
+  eval_rows: number;
+  unique_batches: number;
+  actual_waste_rate_pct: number;
+  predicted_mean_prob_pct: number;
+  calibration_gap_pct: number;
+  pr_auc: number;
+  roc_auc: number;
+  brier_score: number;
+  ece_10bin: number;
+  wape_pct: number;
+  mae_units: number;
+  rmse_units: number;
+  conditional_wape_pct: number;
+  conditional_mae_units: number;
+}
+
+export interface TwinRetrainReport {
+  available: boolean;
+  generated_at_utc?: string;
+  elapsed_sec?: number;
+  scenario?: string;
+  sim_days?: number;
+  split_day?: number;
+  sim_start_date?: string;
+  seed?: number;
+  zero_batch_overlap_verified?: boolean;
+  models?: {
+    before_version: string;
+    after_version: string;
+    after_regressor_mode: string;
+    after_calibrator_active: boolean;
+  };
+  training_blend?: {
+    historical_train_rows: number;
+    historical_sample_weight: number;
+    new_regime_train_rows_d1_30: number;
+    new_regime_val_rows_d1_30: number;
+    new_regime_sample_weight: number;
+    oot_eval_rows_d31_60_dte2_4: number;
+    oot_unique_batches: number;
+  };
+  before?: RetrainMetricsWindow;
+  after?: RetrainMetricsWindow;
+  improvement?: {
+    pr_auc_delta: number;
+    roc_auc_delta: number;
+    brier_delta: number;
+    brier_reduction_pct: number;
+    ece_reduction_pct: number;
+    wape_delta_pp: number;
+    mae_reduction_pct: number;
+    calibration_gap_before_pct: number;
+    calibration_gap_after_pct: number;
+    retrain_alarm_status: string;
+    alarm_cleared: boolean;
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Ekran 4: AI & ESG Jüri Raporları
+// ---------------------------------------------------------------------------
+export interface ReportsOverviewResponse {
+  data_source: DataSource;
+  phase1_eval: Record<string, any>;
+  shap_global_summary: Record<string, any>;
+  phase2a_rl_eval: Record<string, any>;
+  smart_reorder_report: Record<string, any>;
+  digital_twin_report: Record<string, any>;
+}

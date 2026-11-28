@@ -1,0 +1,110 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --eq-bg: #FBF6EC;
+  --eq-dark: #1F4D36;
+  --eq-green: #2F7D4F;
+  --eq-mint: #8FD3A8;
+  --eq-mint-soft: #D9EFE1;
+  --eq-orange: #F08A3C;
+  --eq-peach-soft: #FDE3CC;
+  --eq-risk-high: #C2410C;
+  --eq-risk-mid: #B7791F;
+  --eq-surface: #FFFFFF;
+  --eq-border: #EADFC8;
+  --eq-muted: #4A5A50;
+  --eq-on-dark-muted: #CFE3D6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--eq-bg);
+  color: var(--eq-dark);
+  font-family: "Nunito", system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+}
+
+.eq-card {
+  background: var(--eq-surface);
+  border-radius: 20px;
+  border: 1px solid rgba(234, 223, 200, 0.75);
+}
+
+.eq-btn-primary {
+  background: var(--eq-dark);
+  color: #ffffff;
+  border-radius: 12px;
+  min-height: 44px;
+  font-weight: 700;
+  transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.eq-btn-primary:hover:not(:disabled) {
+  background: #173a29;
+}
+
+.eq-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.eq-btn-secondary {
+  background: transparent;
+  color: var(--eq-dark);
+  border: 1.5px solid var(--eq-dark);
+  border-radius: 12px;
+  min-height: 44px;
+  font-weight: 700;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.eq-btn-secondary:hover:not(:disabled) {
+  background: #f5efe2;
+}
+
+.eq-btn-orange {
+  background: var(--eq-orange);
+  color: #1a1208;
+  border-radius: 12px;
+  min-height: 44px;
+  font-weight: 800;
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+
+.eq-btn-orange:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.eq-btn-orange:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.eq-chip-discount {
+  background: var(--eq-peach-soft);
+  color: #8a3f05;
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+.eq-chip-donation {
+  background: var(--eq-mint-soft);
+  color: var(--eq-dark);
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+/* Recharts tooltip warm styling */
+.recharts-default-tooltip {
+  background-color: #ffffff !important;
+  border: 1px solid #eadfc8 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 8px 24px rgba(31, 77, 54, 0.08) !important;
+  font-family: "Nunito", sans-serif !important;
+}

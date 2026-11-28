@@ -327,3 +327,64 @@ Modelin başarısı hem teknik doğruluk hem de iş/ESG etkisi açısından öl�
   * Kurtarılan ürün adedi ve parasal değer ($\text{TL}$).
 
   * Önlenen tahmini karbon salımı ($\text{kg } \text{CO}_2$).
+
+---
+
+## 8. Faz 1.5 — Ablation, Kalibrasyon ve Açıklanabilirlik (TreeSHAP)
+
+Faz 1 temel Hurdle mimarisi aşağıdaki bilimsel doğrulama ve iyileştirme katmanlarıyla güçlendirilmiştir:
+
+1. **Koşullu Regresör Hedef/Kayıp Ablasyonu (`log1p_l2` + Duan Smearing):**
+   Sağa çarpık pozitif fire dağılımlarında ($W_b > 0$) `raw_l2`, `log1p_l2`, `raw_l1` ve `poisson` adayları Validation WAPE üzerinde yarıştırılmıştır. `log1p_l2` stratejisi en düşük Validation WAPE'yi üretmiştir. Log-uzayından adet uzayına dönüşte Jensen eşitsizliği yanlılığını gidermek için **Duan Smearing** düzeltmesi uygulanır:
+   $$
+   \hat{q}_{b,t} = \text{clip}\!\Big(\exp(\hat{z}_{b,t}) \cdot \hat{\phi}_{\text{Duan}} - 1,\; 0,\; I_{b,t}\Big), \quad \hat{\phi}_{\text{Duan}} = \frac{1}{n_+}\sum_{i=1}^{n_+} \exp\!\big(\log(1+W_i) - \hat{z}_i\big)
+   $$
+2. **Hurdle vs. Tek Aşamalı Tweedie ($p^* = 1.4$) Kıyaslaması:**
+   `variance_power` $\in \{1.2, 1.4, 1.6, 1.8\}$ taramasında en iyi Tweedie modeli $p^* = 1.4$ ile Test WAPE `%57.89` ve PR-AUC `0.8590` verirken, EQUORA İki Aşamalı Hurdle modeli Test WAPE `%57.64` ve PR-AUC `0.9061` ile her iki eksende üstünlük sağlamıştır.
+3. **Sızıntısız Olasılık Kalibrasyonu:**
+   Validation seti `batch_id` bazında kronolojik iki yarıya (`val_cal`, `val_check`) bölünerek Isotonic/Sigmoid kalibratör yalnızca `val_check` Brier Score'u iyileştirirse aktif edilir.
+4. **Yerleşik C++ TreeSHAP (`pred_contrib=True`):**
+   Harici bağımlılık olmadan her parti için yerel Shapley katkıları hesaplanır ve toplamsallık (efficiency) aksiyomu ($\phi_0 + \sum_{j=1}^{27}\phi_j = \text{raw\_score}$, tolerans $< 10^{-4}$) otomatik testlerle doğrulanır.
+
+---
+
+## 9. Faz 2A.2 — RL Dinamik İndirim MDP Formülasyonu
+
+Eşik üstü riskli partiler için indirim zamanlaması ve derinliği ($d_t \in \{0\%, 10\%, 20\%, 30\%, 40\%, 50\%\}$), `21` boyutlu normalize durum uzayına sahip bir **Markov Karar Süreci (MDP)** olarak modellenmiştir (`EquoraDiscountEnv`):
+
+* **Durum Vektörü ($\mathbf{s}_t \in [0, 1]^{21}$):** Kalan stok oranı, efektif FEFO stoğu, ön kuyruk payı, kalan gün ($\text{DTE}$), raf ömrü oranı, Faz 1 Hurdle sinyalleri ($\hat{p}, \hat{q}/I, \rho$), satış hızı & ivme, birim fiyat, kategori elastikiyeti, önceki indirim $d_{t-1}$, takvim özellikleri, kalan pencere adımı, stok eritme kapasitesi ve birim $\text{CO}_2$ gölge fiyat oranı.
+* **Monoton Aksiyon Maskesi (`MaskablePPO`):** Perakende fiyat itibarını korumak için bir partiye indirim uygulandıktan sonra fiyat geri yükseltilemez ($d_t \ge d_{t-1}$) ve $\hat{p} < \theta^*$ iken indirim kapısı kapalı tutulur; tüm deneylerde **0 monotonluk ihlali** garanti edilir.
+* **Çıkar Çatışmasız Ödül Fonksiyonu:** Brüt indirimli satış geliri, `%8` EQUORA komisyonu şeffaf muhasebesi, etiket değişim cezası (`churn_penalty`), terminal artık fire cezası (`0.35 × birim fiyat`) ve `2.50 TL / kg CO2e` karbon gölge fiyatını tek dengeli amaç fonksiyonunda birleştirir.
+* **Karşılaştırma & Stres Testleri:** `MaskablePPO`, 1.805 Out-of-Time test bölümünde `NoDiscountPolicy`, `StaticRulePolicy`, `Phase1MLFixedDiscountPolicy`, `MyopicExpectedValuePolicy` ve `DQN_Benchmark` ile yarıştırılmış; eşleştirilmiş t-testlerinde sosyal-ekonomik değer ($p < 0.001$), fire azalımı ($p = 2.9\times 10^{-81}$) ve $\text{CO}_2$ önleme ($p = 7.1\times 10^{-17}$) açısından istatistiksel anlamlılık kanıtlanmıştır.
+
+---
+
+## 10. Faz 2 — Perishable Newsvendor Akıllı Yeniden Sipariş (`SmartReorderOptimizer`)
+
+İsrafı yalnızca rafta değil **sipariş anında (kaynakta)** önlemek için her `(store_id, product_id)` ikilisi (252 çift) için bozulabilir ürün **Newsvendor** optimizasyonu kurulmuştur:
+
+$$
+\text{CF}_{s,u} = \frac{c_u}{c_u + c_o^{\text{eff}}}, \qquad c_o^{\text{eff}} = c_{\text{satın alma}} + c_{\text{imha}} - \gamma_{\text{RL}}(\text{kategori}) \cdot p_{\text{birim}}
+$$
+
+* **RL Salvage Geri Beslemesi ($\gamma_{\text{RL}}$):** Faz 2A.2'den ölçülen kategori bazlı dinamik indirim kurtarma oranları aşırı sipariş maliyetini ($c_o^{\text{eff}}$) gerçekçi biçimde günceller.
+* **Operasyonel Kısıtlar:** Önerilen sipariş miktarı $Q^*$ ilgili kategorinin koli katına (`case_pack`) yuvarlanır ve mevcut ortalama siparişin $[0.65\times, 1.20\times]$ güvenli bandında tutulur.
+* **Etki:** Ortalama `-%8.47` sipariş kalibrasyonu ile aylık **4.409 adet** fire, **₺491.536** maliyet ve **23.6 ton $\text{CO}_2\text{e}$** tasarrufu sağlanır.
+
+---
+
+## 11. Kapalı Döngü Digital Twin, Performative Shift & Adaptif Retrain
+
+Fiyatlama ve sipariş kararlarının birbirini beslediği kapalı döngü etkisini ve **yok satma (stockout)** riskini dürüstçe ölçmek için 60 günlük **Ortak Rastgele Sayılar (CRN)** tabanlı `EquoraDigitalTwin` motoru geliştirilmiştir:
+
+1. **3 Paralel CRN Senaryosu:** `BASELINE_NO_ACTION`, `EQUORA_PRICING_ONLY` ve `EQUORA_FULL` birebir aynı hava, talep ve koli şoklarını görür; her adımda `negative_stock_count == 0` doğrulanır. `EQUORA_FULL` 60 günde fireyi **-%51.15**, karbon salımını **75.2 ton $\text{CO}_2\text{e}$** azaltırken sosyal-ekonomik değeri **+₺758.431** artırır ve ortalama stockout oranını `%2.67` bandında tutar.
+2. **Performative Drift İzleyici (`DriftMonitor`):** AI kendi müdahalesiyle fire oranını `%61 → %35.9`'a düşürdüğünde özellik dağılımında (`PSI > 0.20`) ve olasılık kalibrasyonunda **Performative Shift** oluşur ve sistem otomatik `RETRAIN_RECOMMENDED` alarmı üretir.
+3. **Kapalı Döngü Adaptif Yeniden Eğitim (`ClosedLoopRetrainer`):** Orijinal `models/hurdle_v1/` korunarak Gün `1..30` yeni rejim verisi (`ağırlık=1.00`) ve tarihsel eğitim (`ağırlık=0.30`) harmanıyla `models/hurdle_v2_adapted/` eğitilir. Gün `31..60` (`DTE 2..4`, 0 parti çakışması) Out-of-Time penceresinde Brier Score **-%27.51** (`0.2888 → 0.2094`), ECE **-%68.38** (`0.2863 → 0.0905`), birleşik WAPE **-52.65 puan** (`%175.99 → %123.34`) ve MAE **-%29.92** (`6.66 → 4.67 adet`) iyileşmiştir.
+
+---
+
+## 12. Faz 3A/3B Sistem Mimarisi ve Faz 2B Sosyal Yardım Sözleşmesi
+
+* **Backend (`src/api/`):** Saf Polars tabanlı FastAPI katmanı; PostgreSQL-First (`equora_db`) çalışır, veritabanı erişilemezse otomatik yerel Parquet + `data/ui/manager_action_logs.json` moduna düşer. Yöneticilerin tekil/toplu indirim, özel oran override ve bağışa ayırma kararları kalıcı olarak `manager_action_logs` tablosunda saklanır.
+* **Frontend (`frontend/`):** React + TypeScript + Tailwind + Recharts ile 4 ana ekran + `Kurum Önizleme` görünümü ve 3 rollü demo değiştirici (`Yönetim & Jüri`, `Market Yöneticisi`, `Kurum Önizleme`).
+* **Faz 2B Entegrasyon Sözleşmesi (`expected_residual_qty`):** Faz 2A.2 dinamik fiyatlama sonrasında satılamadan kalması beklenen her partinin `expected_residual_qty` çıktısı ve yöneticilerin `SEND_TO_DONATION` kararları doğrudan canlı bağış havuzunu besler; Faz 2B'de Gini kısıtlı adil kurum eşleştirme, `+4°C` soğuk zincir rota kısıtı ve anonim QR teslimat protokolü bu sözleşmenin üzerine eklenecektir.

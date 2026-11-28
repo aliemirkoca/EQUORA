@@ -1,0 +1,73 @@
+{
+  "available": true,
+  "generated_at_utc": "2026-11-28T19:48:58.996994+00:00",
+  "elapsed_sec": 20.15,
+  "scenario": "EQUORA_FULL",
+  "sim_days": 60,
+  "split_day": 30,
+  "sim_start_date": "2026-11-25",
+  "seed": 101,
+  "zero_batch_overlap_verified": true,
+  "models": {
+    "before_version": "hurdle_v1 (statik referans)",
+    "before_dir": "C:\\Users\\aliem\\OneDrive\\Desktop\\EQUORA\\models\\hurdle_v1",
+    "after_version": "hurdle_v2_adapted (kapalı döngü adaptif)",
+    "after_dir": "C:\\Users\\aliem\\OneDrive\\Desktop\\EQUORA\\models\\hurdle_v2_adapted",
+    "after_regressor_mode": "log1p_l2",
+    "after_calibrator_active": true
+  },
+  "training_blend": {
+    "historical_train_rows": 34360,
+    "historical_sample_weight": 0.3,
+    "new_regime_train_rows_d1_30": 5310,
+    "new_regime_val_rows_d1_30": 1652,
+    "new_regime_sample_weight": 1.0,
+    "oot_eval_rows_d31_60_dte2_4": 3702,
+    "oot_unique_batches": 1578
+  },
+  "before": {
+    "eval_rows": 3702,
+    "unique_batches": 1578,
+    "actual_waste_rate_pct": 35.9,
+    "predicted_mean_prob_pct": 64.53,
+    "calibration_gap_pct": 28.63,
+    "pr_auc": 0.6163,
+    "roc_auc": 0.7265,
+    "brier_score": 0.28882,
+    "ece_10bin": 0.28629,
+    "wape_pct": 175.99,
+    "mae_units": 6.6623,
+    "rmse_units": 8.8259,
+    "conditional_wape_pct": 62.93,
+    "conditional_mae_units": 6.6354
+  },
+  "after": {
+    "eval_rows": 3702,
+    "unique_batches": 1578,
+    "actual_waste_rate_pct": 35.9,
+    "predicted_mean_prob_pct": 42.55,
+    "calibration_gap_pct": 6.65,
+    "pr_auc": 0.5681,
+    "roc_auc": 0.704,
+    "brier_score": 0.20936,
+    "ece_10bin": 0.09053,
+    "wape_pct": 123.34,
+    "mae_units": 4.6691,
+    "rmse_units": 6.7091,
+    "conditional_wape_pct": 53.96,
+    "conditional_mae_units": 5.6901
+  },
+  "improvement": {
+    "pr_auc_delta": -0.0482,
+    "roc_auc_delta": -0.0225,
+    "brier_delta": -0.07946,
+    "brier_reduction_pct": 27.51,
+    "ece_reduction_pct": 68.38,
+    "wape_delta_pp": -52.65,
+    "mae_reduction_pct": 29.92,
+    "calibration_gap_before_pct": 28.63,
+    "calibration_gap_after_pct": 6.65,
+    "retrain_alarm_status": "RESOLVED (Yeni Rejime Adapte Edildi)",
+    "alarm_cleared": true
+  }
+}
