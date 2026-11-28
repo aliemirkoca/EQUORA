@@ -83,6 +83,8 @@ class EquoraRLPipeline:
         print(
             f"  [OK] Epizot Havuzu: Train={len(pool.train_episodes):,} "
             f"({pool.train_date_range[0]}..{pool.train_date_range[1]}) | "
+            f"Val={len(pool.val_episodes):,} "
+            f"({pool.val_date_range[0]}..{pool.val_date_range[1]}) | "
             f"Out-of-Time Test={len(pool.test_episodes):,} "
             f"({pool.test_date_range[0]}..{pool.test_date_range[1]}) | "
             f"Kesişim={pool.batch_overlap}"
@@ -164,29 +166,40 @@ class EquoraRLPipeline:
 
         print("\n[1] OUT-OF-TIME TEST POLİTİKA YARIŞI (CRN — AYNI EPİZOTLAR)")
         hdr = (
-            f"    {'Politika':<28} | {'Gelir (TL)':>11} | {'Artış':>7} | {'Komis.(TL)':>10} | "
-            f"{'Net Eko.(TL)':>12} | {'Fire':>6} | {'Azalış':>7} | {'CO2(kg)':>8} | {'Ort.%':>6}"
+            f"    {'Politika':<28} | {'Brüt Gelir':>11} | {'Komis.(TL)':>10} | "
+            f"{'Net Eko.':>11} | {'Sosyal-Eko.':>11} | {'Fire':>6} | {'Azalış':>7} | {'CO2(kg)':>8} | {'Ort.%':>6}"
         )
         print(hdr)
         print("    " + "-" * (len(hdr) - 4))
         for r in report["main_benchmark_test"]:
             print(
-                f"    {r['policy_name']:<28} | {r['total_revenue_tl']:>11,.2f} | "
-                f"{r['revenue_lift_vs_nodisc_pct']:>+6.2f}% | {r['total_commission_tl']:>10,.2f} | "
-                f"{r['total_net_economic_tl']:>12,.2f} | {r['total_residual_waste_units']:>6,} | "
+                f"    {r['policy_name']:<28} | {r['total_gross_revenue_tl']:>11,.2f} | "
+                f"{r['total_commission_tl']:>10,.2f} | {r['total_net_economic_tl']:>11,.2f} | "
+                f"{r['total_social_economic_tl']:>11,.2f} | {r['total_residual_waste_units']:>6,} | "
                 f"{r['waste_reduction_vs_nodisc_pct']:>+6.2f}% | "
                 f"{r['prevented_co2_vs_nodisc_kg']:>8,.1f} | {r['avg_discount_pct']:>5.1f}%"
             )
 
-        sig = report.get("ppo_vs_nodiscount_significance", {})
-        if sig:
-            print("\n[2] İSTATİSTİKSEL ANLAMLILIK (MaskablePPO vs. NoDiscountPolicy)")
-            for k, s in sig.items():
+        sig_nd = report.get("ppo_vs_nodiscount_significance", {})
+        if sig_nd:
+            print("\n[2A] İSTATİSTİKSEL ANLAMLILIK (MaskablePPO vs. NoDiscountPolicy)")
+            for k, s in sig_nd.items():
                 print(
                     f"    - {k:<22}: ort. fark={s['mean_diff_per_episode']:+.3f} "
                     f"[{s['ci95_low']:+.3f}, {s['ci95_high']:+.3f}] | "
                     f"t={s['t_statistic']:.2f} | p={s['p_value']:.2e} "
-                    f"({'ANLAMLI' if s['significant_at_001'] else 'ANLAMSIZ'})"
+                    f"({'ANLAMLI' if s['significant_at_005'] else 'ANLAMSIZ'})"
+                )
+
+        sig_ml = report.get("ppo_vs_phase1ml_significance", {})
+        if sig_ml:
+            print("\n[2B] İSTATİSTİKSEL ANLAMLILIK (MaskablePPO vs. Phase1MLFixedDiscountPolicy)")
+            for k, s in sig_ml.items():
+                print(
+                    f"    - {k:<22}: ort. fark={s['mean_diff_per_episode']:+.3f} "
+                    f"[{s['ci95_low']:+.3f}, {s['ci95_high']:+.3f}] | "
+                    f"t={s['t_statistic']:.2f} | p={s['p_value']:.2e} "
+                    f"({'ANLAMLI' if s['significant_at_005'] else 'ANLAMSIZ'})"
                 )
 
         print("\n[3] HASSASİYET & STRES TESTLERİ (MaskablePPO vs. NoDiscountPolicy)")
@@ -194,7 +207,7 @@ class EquoraRLPipeline:
             ppo_r = next(r for r in sc["results"] if r["policy_name"] == "MaskablePPO")
             print(
                 f"    - {sc['title']}: "
-                f"Gelir {ppo_r['revenue_lift_vs_nodisc_pct']:+.2f}% | "
+                f"Sosyal-Eko {ppo_r['social_economic_lift_vs_nodisc_pct']:+.2f}% | "
                 f"Net Eko {ppo_r['net_economic_lift_vs_nodisc_pct']:+.2f}% | "
                 f"Fire {ppo_r['waste_reduction_vs_nodisc_pct']:+.2f}% | "
                 f"Önlenen CO2 {ppo_r['prevented_co2_vs_nodisc_kg']:,.1f} kg | "
@@ -239,8 +252,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--timesteps",
         type=int,
-        default=200_000,
-        help="MaskablePPO toplam eğitim adımı (varsayılan: 200000)",
+        default=350_000,
+        help="MaskablePPO toplam eğitim adımı (varsayılan: 350000)",
     )
     parser.add_argument(
         "--dqn-timesteps",

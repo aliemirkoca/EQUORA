@@ -1,25 +1,23 @@
-r"""Faz 2A — Canlı Dinamik İndirim Öneri Servisi (LiveDiscountRecommender).
+r"""Faz 2A.2 — Açıklanabilir Canlı Dinamik İndirim Öneri Servisi (LiveDiscountRecommender).
 
 Girdi:
-    - Eğitilmiş `MaskablePPO` modeli (`models/rl_pricing_v1/maskable_ppo.zip`),
+    - Eğitilmiş `MaskablePPO` modeli (`models/rl_pricing_v1/maskable_ppo.zip`, 21-boyut),
     - Dondurulmuş Faz 1 `EquoraHurdleModel` ve `models/hurdle_v1/threshold.json`,
     - Canlı aktif stok özellikleri (`data/ml/active_features.parquet`) ve
       Faz 1 canlı tahminleri (`data/ml/live_predictions.parquet`).
 
 Çıktı:
-    - `data/rl/live_discount_recommendations.parquet`: Her aktif parti için
-      optimal indirim oranı (`recommended_discount_rate`), beklenen talep artışı,
-      beklenen satış, indirim sonrası artık tahmini (`expected_residual_qty` —
-      Faz 2B Sosyal Yardım arz sinyali), beklenen gelir, EQUORA komisyonu,
-      önlenen CO2e ve devir kanalı (`handoff_channel`).
+    - `data/rl/live_discount_recommendations.parquet`: Optimal indirim oranı,
+      beklenen talep artışı, satış, Faz 2B artık arz sinyali (`expected_residual_qty`),
+      gelir, komisyon, önlenen CO2e, devir kanalı ve XAI sütunları
+      (`shap_top_reasons_json`, `counterfactual_summary_json`, `decision_explanation_tr`).
+    - `reports/phase1_eval/shap_global_summary.json`: TreeSHAP global özellik önemi.
     - PostgreSQL `equora_db` içinde `rl_discount_recommendations` tablosu
-      (mevcut `ml_waste_predictions` tablosuna dokunmadan idempotent yazım).
+      (JSONB SHAP/counterfactual + TEXT Türkçe gerekçe sütunlarıyla idempotent yazım).
 
 Rol:
-    - Faz 1 tahminlerini ve Faz 2A RL politikasını birleştirerek şube bazlı
-      somut aksiyon ve fiyat etiketini üretir; ayrıca ileride bağlanacak Faz 2B
-      Sosyal Yardım & Kurum Eşleştirme katmanı için standart veri sözleşmesini
-      hazırlar.
+    - Faz 1 risk tahmini, Bileşen 2 TreeSHAP + Karşı-Olgusal açıklayıcı ve
+      Faz 2A.2 MaskablePPO politikasını tek servis altında birleştirir.
 """
 
 from __future__ import annotations
@@ -33,13 +31,14 @@ from typing import Any
 os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
-import numpy as np
 import polars as pl
 import psycopg2
 from psycopg2.extras import execute_values
 from sb3_contrib import MaskablePPO
 
 from src.data_pipeline.db_loader import PostgresConnectionConfig
+from src.explainability.counterfactual_explainer import DiscountDecisionExplainer
+from src.explainability.shap_explainer import EquoraShapExplainer
 from src.ml_pipeline.config import MLConfig
 from src.ml_pipeline.esg_calculator import CO2ImpactCalculator
 from src.ml_pipeline.hurdle_model import EquoraHurdleModel
@@ -55,6 +54,8 @@ CREATE TABLE IF NOT EXISTS rl_discount_recommendations (
     batch_id                    VARCHAR(64) NOT NULL,
     store_id                    INT NOT NULL,
     product_id                  INT NOT NULL REFERENCES products(product_id) ON DELETE CASCADE,
+    product_name                VARCHAR(150) NOT NULL DEFAULT '',
+    category                    VARCHAR(64) NOT NULL DEFAULT '',
     snapshot_date               DATE NOT NULL,
     expiry_date                 DATE NOT NULL,
     days_to_expiry              INT NOT NULL,
@@ -72,12 +73,21 @@ CREATE TABLE IF NOT EXISTS rl_discount_recommendations (
     expected_commission_tl      NUMERIC(12, 2) NOT NULL CHECK (expected_commission_tl >= 0),
     expected_prevented_co2_kg   NUMERIC(12, 3) NOT NULL CHECK (expected_prevented_co2_kg >= 0),
     handoff_channel             VARCHAR(24) NOT NULL DEFAULT 'NONE',
-    policy_version              VARCHAR(32) NOT NULL DEFAULT 'maskable_ppo_v1',
+    shap_top_reasons_json       JSONB,
+    counterfactual_summary_json JSONB,
+    decision_explanation_tr     TEXT,
+    policy_version              VARCHAR(32) NOT NULL DEFAULT 'maskable_ppo_v2',
     recommended_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Mevcut tabloyu bozmadan XAI ve ürün adı sütunlarını ekle (şema göçü koruması)
 ALTER TABLE rl_discount_recommendations
-    ADD COLUMN IF NOT EXISTS handoff_channel VARCHAR(24) NOT NULL DEFAULT 'NONE';
+    ADD COLUMN IF NOT EXISTS product_name VARCHAR(150) NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS category VARCHAR(64) NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS handoff_channel VARCHAR(24) NOT NULL DEFAULT 'NONE',
+    ADD COLUMN IF NOT EXISTS shap_top_reasons_json JSONB,
+    ADD COLUMN IF NOT EXISTS counterfactual_summary_json JSONB,
+    ADD COLUMN IF NOT EXISTS decision_explanation_tr TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_rl_rec_snapshot_action
     ON rl_discount_recommendations (snapshot_date, recommended_action, recommended_discount_rate);
@@ -99,11 +109,12 @@ class LiveDiscountRecommendationResult:
     total_expected_residual_qty: float
     total_expected_prevented_co2_kg: float
     discount_tier_counts: dict[str, int]
+    shap_global_summary_path: str
     postgres_rows_written: int
 
 
 class LiveDiscountRecommender:
-    """Eğitilmiş MaskablePPO ile canlı aktif partilere optimal indirim önerici."""
+    """Eğitilmiş MaskablePPO + TreeSHAP ile canlı aktif partilere açıklanabilir indirim önerici."""
 
     OUTPUT_COLUMNS: list[str] = [
         "batch_id",
@@ -126,6 +137,9 @@ class LiveDiscountRecommender:
         "expected_commission_tl",
         "expected_prevented_co2_kg",
         "handoff_channel",
+        "shap_top_reasons_json",
+        "counterfactual_summary_json",
+        "decision_explanation_tr",
         "policy_version",
         "recommended_at",
     ]
@@ -162,6 +176,8 @@ class LiveDiscountRecommender:
                             str(r["batch_id"]),
                             int(r["store_id"]),
                             int(r["product_id"]),
+                            str(r["product_name"]),
+                            str(r["category"]),
                             r["snapshot_date"],
                             r["expiry_date"],
                             int(r["days_to_expiry"]),
@@ -177,6 +193,9 @@ class LiveDiscountRecommender:
                             round(float(r["expected_commission_tl"]), 2),
                             round(float(r["expected_prevented_co2_kg"]), 3),
                             str(r["handoff_channel"]),
+                            str(r["shap_top_reasons_json"]),
+                            str(r["counterfactual_summary_json"]),
+                            str(r["decision_explanation_tr"]),
                             str(r["policy_version"]),
                             r["recommended_at"],
                         )
@@ -190,6 +209,8 @@ class LiveDiscountRecommender:
                             batch_id,
                             store_id,
                             product_id,
+                            product_name,
+                            category,
                             snapshot_date,
                             expiry_date,
                             days_to_expiry,
@@ -205,6 +226,9 @@ class LiveDiscountRecommender:
                             expected_commission_tl,
                             expected_prevented_co2_kg,
                             handoff_channel,
+                            shap_top_reasons_json,
+                            counterfactual_summary_json,
+                            decision_explanation_tr,
                             policy_version,
                             recommended_at
                         )
@@ -223,7 +247,7 @@ class LiveDiscountRecommender:
         demand_model: CounterfactualDemandModel | None = None,
         write_to_postgres: bool | None = None,
     ) -> LiveDiscountRecommendationResult:
-        """Canlı aktif partiler için RL indirim oranını, artık stoğu ve CO2 kazancını üretir."""
+        """Canlı aktif partiler için RL indirim oranını, TreeSHAP nedenlerini ve gerekçeyi üretir."""
         model = ppo_model or MaskablePPO.load(str(self.rl_config.ppo_model_path))
         hurdle = hurdle_model or EquoraHurdleModel.load(self.ml_config)
         dm = demand_model or CounterfactualDemandModel(self.rl_config)
@@ -252,7 +276,26 @@ class LiveDiscountRecommender:
             .collect()
         )
 
-        # Her aktif partiyi BatchEpisode'a çevir ve EquoraDiscountEnv gözlem/maskesini kullan
+        # Bileşen 2A: LightGBM yerleşik C++ TreeSHAP açıklamaları (tüm aktif partiler)
+        shap_explainer = EquoraShapExplainer(hurdle)
+        row_shap_reasons, _ = shap_explainer.explain_batch(joined_df, top_k=3)
+
+        # Global TreeSHAP özetini kapanmış features tablosunun son 5,000 satırında (test ufku) kaydet
+        shap_global_path = self.ml_config.REPORT_DIR / "shap_global_summary.json"
+        if self.ml_config.features_path.exists():
+            ref_feat_df = (
+                pl.scan_parquet(self.ml_config.features_path)
+                .sort("snapshot_date")
+                .tail(5000)
+                .collect()
+            )
+            shap_explainer.save_global_summary(ref_feat_df, shap_global_path)
+        else:
+            shap_explainer.save_global_summary(joined_df, shap_global_path)
+
+        # Bileşen 2B: Karşı-olgusal RL gerekçe üreticisi
+        cf_explainer = DiscountDecisionExplainer(dm, self.rl_config)
+
         episodes: list[BatchEpisode] = [
             BatchEpisode(
                 batch_id=str(r["batch_id"]),
@@ -294,12 +337,14 @@ class LiveDiscountRecommender:
         )
 
         rec_at_utc = datetime.now(timezone.utc)
-        policy_version = "maskable_ppo_v1"
+        policy_version = self.rl_config.POLICY_VERSION
 
         out_rows: list[dict[str, Any]] = []
         joined_dicts = joined_df.to_dicts()
 
-        for idx, (ep, raw_row) in enumerate(zip(episodes, joined_dicts)):
+        for idx, (ep, raw_row, shap_reasons) in enumerate(
+            zip(episodes, joined_dicts, row_shap_reasons)
+        ):
             obs, _ = live_env.reset(
                 seed=self.rl_config.SEED + idx,
                 options={"episode_idx": idx},
@@ -307,10 +352,6 @@ class LiveDiscountRecommender:
             p1_action = str(raw_row["recommended_action"])
             p_hat = float(raw_row["waste_probability"])
 
-            # Yalnızca DYNAMIC_DISCOUNT kanalında VE indirim penceresi içindeyken
-            # (DISCOUNT_STOP_DTE <= DTE <= DISCOUNT_START_MAX_DTE, yani 2..4 gün) RL indirim seçer.
-            # DTE > 4 olan riskli partiler henüz erken indirim penceresine girmediği için %0 (izleme),
-            # SOCIAL_AID / URGENT_BULK -> %0 + doğrudan Faz 2B devri!
             in_discount_window = (
                 p1_action == "DYNAMIC_DISCOUNT"
                 and self.rl_config.DISCOUNT_STOP_DTE
@@ -324,7 +365,6 @@ class LiveDiscountRecommender:
             else:
                 discount_rate = 0.0
 
-            # Analitik beklenen talep, satış, artık stok ve önlenen CO2e hesabı (güncel gün için)
             is_weekend = ep.snapshot_date.isoweekday() >= 6
             is_payday = ep.snapshot_date.day in (1, 2, 3, 15, 16, 17)
             base_mu = live_env.current_base_mu
@@ -352,7 +392,6 @@ class LiveDiscountRecommender:
                 prev_discount_rate=ep.lag1_discount_rate,
             )
 
-            # Pencere kalan günleri boyunca tahmini toplam satış ve Faz 2B artık arz sinyali
             if in_discount_window:
                 rem_days = max(1, ep.days_to_expiry - self.rl_config.DISCOUNT_STOP_DTE + 1)
                 total_exp_sales = min(float(ep.remaining_qty), exp_sales_disc * rem_days)
@@ -366,8 +405,9 @@ class LiveDiscountRecommender:
                 extra_rescued_units = 0.0
                 handoff = p1_action
             else:
-                # HOLD veya DTE > DISCOUNT_START_MAX_DTE (henüz indirim penceresine girmemiş parti)
-                total_exp_sales = min(float(ep.remaining_qty), exp_sales_base * max(1, ep.days_to_expiry))
+                total_exp_sales = min(
+                    float(ep.remaining_qty), exp_sales_base * max(1, ep.days_to_expiry)
+                )
                 exp_residual = max(0.0, float(raw_row["expected_waste_qty"]))
                 extra_rescued_units = 0.0
                 handoff = "WAIT_WINDOW" if p1_action == "DYNAMIC_DISCOUNT" else "NONE"
@@ -380,6 +420,17 @@ class LiveDiscountRecommender:
             )
             unit_co2 = ep.unit_weight_kg * ep.co2_factor_kg_per_kg
             exp_prevented_co2 = extra_rescued_units * unit_co2
+
+            # Karşı-olgusal + SHAP birleşik Türkçe karar gerekçesi
+            cf_summary, explanation_tr = cf_explainer.explain_decision(
+                ep=ep,
+                base_mu=base_mu,
+                p1_action=p1_action,
+                p_hat=p_hat,
+                recommended_discount=discount_rate,
+                handoff_channel=handoff,
+                shap_top_reasons=shap_reasons,
+            )
 
             out_rows.append(
                 {
@@ -403,6 +454,9 @@ class LiveDiscountRecommender:
                     "expected_commission_tl": round(exp_comm_tl, 2),
                     "expected_prevented_co2_kg": round(exp_prevented_co2, 3),
                     "handoff_channel": handoff,
+                    "shap_top_reasons_json": json.dumps(shap_reasons, ensure_ascii=False),
+                    "counterfactual_summary_json": json.dumps(cf_summary, ensure_ascii=False),
+                    "decision_explanation_tr": explanation_tr,
                     "policy_version": policy_version,
                     "recommended_at": rec_at_utc,
                 }
@@ -417,7 +471,7 @@ class LiveDiscountRecommender:
             )
         )
 
-        # Kısıt doğrulaması (Plan Kabul Kriteri)
+        # Kabul kriterleri doğrulaması
         assert rec_df.filter(pl.col("expected_residual_qty") < 0).height == 0
         assert (
             rec_df.filter(
@@ -426,14 +480,13 @@ class LiveDiscountRecommender:
             ).height
             == 0
         )
+        assert rec_df.filter(pl.col("decision_explanation_tr").str.len_chars() < 10).height == 0
 
-        # Parquet checkpoint'e kaydet
         rec_df.write_parquet(
             self.rl_config.live_recommendations_path,
             compression="zstd",
         )
 
-        # PostgreSQL `rl_discount_recommendations` tablosuna yaz
         should_write = (
             self.rl_config.USE_POSTGRES
             if write_to_postgres is None
@@ -464,5 +517,6 @@ class LiveDiscountRecommender:
                 float(rec_df["expected_prevented_co2_kg"].sum() or 0.0), 2
             ),
             discount_tier_counts=tier_counts,
+            shap_global_summary_path=str(shap_global_path),
             postgres_rows_written=pg_written,
         )

@@ -1,0 +1,279 @@
+{
+  "sample_rows": 5000,
+  "classifier_base_log_odds": 0.98424,
+  "regressor_base_value": 2.44779,
+  "classifier_global_shap": [
+    {
+      "feature": "risk_index",
+      "mean_abs_shap": 0.80993,
+      "share_pct": 26.33
+    },
+    {
+      "feature": "days_to_expiry",
+      "mean_abs_shap": 0.66505,
+      "share_pct": 21.62
+    },
+    {
+      "feature": "life_ratio",
+      "mean_abs_shap": 0.40175,
+      "share_pct": 13.06
+    },
+    {
+      "feature": "remaining_ratio",
+      "mean_abs_shap": 0.34911,
+      "share_pct": 11.35
+    },
+    {
+      "feature": "weekend_days_left",
+      "mean_abs_shap": 0.21882,
+      "share_pct": 7.11
+    },
+    {
+      "feature": "category_code",
+      "mean_abs_shap": 0.06631,
+      "share_pct": 2.16
+    },
+    {
+      "feature": "days_since_in",
+      "mean_abs_shap": 0.0605,
+      "share_pct": 1.97
+    },
+    {
+      "feature": "unit_price",
+      "mean_abs_shap": 0.05739,
+      "share_pct": 1.87
+    },
+    {
+      "feature": "vel_7d",
+      "mean_abs_shap": 0.05513,
+      "share_pct": 1.79
+    },
+    {
+      "feature": "effective_stock_qty",
+      "mean_abs_shap": 0.05135,
+      "share_pct": 1.67
+    },
+    {
+      "feature": "days_of_cover",
+      "mean_abs_shap": 0.04828,
+      "share_pct": 1.57
+    },
+    {
+      "feature": "initial_in_qty",
+      "mean_abs_shap": 0.03675,
+      "share_pct": 1.19
+    },
+    {
+      "feature": "vel_std_7d",
+      "mean_abs_shap": 0.03527,
+      "share_pct": 1.15
+    },
+    {
+      "feature": "store_id",
+      "mean_abs_shap": 0.03351,
+      "share_pct": 1.09
+    },
+    {
+      "feature": "vel_14d",
+      "mean_abs_shap": 0.03331,
+      "share_pct": 1.08
+    },
+    {
+      "feature": "rolling_3d_avg_discount",
+      "mean_abs_shap": 0.03187,
+      "share_pct": 1.04
+    },
+    {
+      "feature": "shelf_life_days",
+      "mean_abs_shap": 0.02962,
+      "share_pct": 0.96
+    },
+    {
+      "feature": "remaining_qty",
+      "mean_abs_shap": 0.02948,
+      "share_pct": 0.96
+    },
+    {
+      "feature": "daily_out_qty",
+      "mean_abs_shap": 0.0199,
+      "share_pct": 0.65
+    },
+    {
+      "feature": "demand_momentum",
+      "mean_abs_shap": 0.01446,
+      "share_pct": 0.47
+    },
+    {
+      "feature": "active_batch_count",
+      "mean_abs_shap": 0.01127,
+      "share_pct": 0.37
+    },
+    {
+      "feature": "vel_3d",
+      "mean_abs_shap": 0.00689,
+      "share_pct": 0.22
+    },
+    {
+      "feature": "lag1_discount_rate",
+      "mean_abs_shap": 0.00389,
+      "share_pct": 0.13
+    },
+    {
+      "feature": "upstream_fefo_qty",
+      "mean_abs_shap": 0.00307,
+      "share_pct": 0.1
+    },
+    {
+      "feature": "day_of_week",
+      "mean_abs_shap": 0.00285,
+      "share_pct": 0.09
+    },
+    {
+      "feature": "is_payday_window",
+      "mean_abs_shap": 0.00068,
+      "share_pct": 0.02
+    },
+    {
+      "feature": "is_weekend",
+      "mean_abs_shap": 0.0002,
+      "share_pct": 0.01
+    }
+  ],
+  "regressor_global_shap": [
+    {
+      "feature": "risk_index",
+      "mean_abs_shap": 0.23836,
+      "share_pct": 25.34
+    },
+    {
+      "feature": "remaining_qty",
+      "mean_abs_shap": 0.22266,
+      "share_pct": 23.67
+    },
+    {
+      "feature": "effective_stock_qty",
+      "mean_abs_shap": 0.1038,
+      "share_pct": 11.04
+    },
+    {
+      "feature": "life_ratio",
+      "mean_abs_shap": 0.07104,
+      "share_pct": 7.55
+    },
+    {
+      "feature": "vel_7d",
+      "mean_abs_shap": 0.04827,
+      "share_pct": 5.13
+    },
+    {
+      "feature": "vel_std_7d",
+      "mean_abs_shap": 0.03577,
+      "share_pct": 3.8
+    },
+    {
+      "feature": "days_to_expiry",
+      "mean_abs_shap": 0.03491,
+      "share_pct": 3.71
+    },
+    {
+      "feature": "remaining_ratio",
+      "mean_abs_shap": 0.03368,
+      "share_pct": 3.58
+    },
+    {
+      "feature": "weekend_days_left",
+      "mean_abs_shap": 0.03169,
+      "share_pct": 3.37
+    },
+    {
+      "feature": "initial_in_qty",
+      "mean_abs_shap": 0.03151,
+      "share_pct": 3.35
+    },
+    {
+      "feature": "unit_price",
+      "mean_abs_shap": 0.01274,
+      "share_pct": 1.35
+    },
+    {
+      "feature": "vel_14d",
+      "mean_abs_shap": 0.01123,
+      "share_pct": 1.19
+    },
+    {
+      "feature": "category_code",
+      "mean_abs_shap": 0.01096,
+      "share_pct": 1.16
+    },
+    {
+      "feature": "store_id",
+      "mean_abs_shap": 0.01001,
+      "share_pct": 1.06
+    },
+    {
+      "feature": "rolling_3d_avg_discount",
+      "mean_abs_shap": 0.008,
+      "share_pct": 0.85
+    },
+    {
+      "feature": "days_since_in",
+      "mean_abs_shap": 0.00639,
+      "share_pct": 0.68
+    },
+    {
+      "feature": "demand_momentum",
+      "mean_abs_shap": 0.00617,
+      "share_pct": 0.66
+    },
+    {
+      "feature": "daily_out_qty",
+      "mean_abs_shap": 0.00586,
+      "share_pct": 0.62
+    },
+    {
+      "feature": "shelf_life_days",
+      "mean_abs_shap": 0.00509,
+      "share_pct": 0.54
+    },
+    {
+      "feature": "vel_3d",
+      "mean_abs_shap": 0.00416,
+      "share_pct": 0.44
+    },
+    {
+      "feature": "days_of_cover",
+      "mean_abs_shap": 0.00343,
+      "share_pct": 0.36
+    },
+    {
+      "feature": "day_of_week",
+      "mean_abs_shap": 0.00215,
+      "share_pct": 0.23
+    },
+    {
+      "feature": "upstream_fefo_qty",
+      "mean_abs_shap": 0.00115,
+      "share_pct": 0.12
+    },
+    {
+      "feature": "lag1_discount_rate",
+      "mean_abs_shap": 0.001,
+      "share_pct": 0.11
+    },
+    {
+      "feature": "is_payday_window",
+      "mean_abs_shap": 0.00022,
+      "share_pct": 0.02
+    },
+    {
+      "feature": "active_batch_count",
+      "mean_abs_shap": 0.0002,
+      "share_pct": 0.02
+    },
+    {
+      "feature": "is_weekend",
+      "mean_abs_shap": 0.00016,
+      "share_pct": 0.02
+    }
+  ]
+}

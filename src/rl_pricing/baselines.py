@@ -167,7 +167,6 @@ class MyopicExpectedValuePolicy(BasePricingPolicy):
                 prev_discount_rate=prev_d,
             )
             gross_rev = exp_sold * ep.unit_price * (1.0 - d)
-            comm = gross_rev * cfg.EQUORA_COMMISSION_RATE if d > 1e-9 else 0.0
             churn = cfg.PRICE_CHURN_PENALTY * v_init if d > prev_d + 1e-9 else 0.0
 
             # Tek adımlı artık tahmini (kalan günlere orantılı beklenen imha/CO2 yükü)
@@ -183,7 +182,8 @@ class MyopicExpectedValuePolicy(BasePricingPolicy):
                 est_terminal_rem * ep.unit_price * cfg.RESIDUAL_WASTE_PENALTY_MULT
                 + est_terminal_rem * unit_co2 * cfg.CO2_SHADOW_PRICE_TL_PER_KG
             )
-            score = gross_rev + comm - churn - res_penalty
+            # Çıkar çatışmasız sosyal-ekonomik skor (komisyon ciroya eklenmez)
+            score = gross_rev - churn - res_penalty
             if score > best_score:
                 best_score = score
                 best_action = int(a_idx)

@@ -1,0 +1,86 @@
+{
+  "as_of_date": "2026-11-24",
+  "lookback_days": 60,
+  "total_store_product_pairs": 252,
+  "avg_qty_change_pct": -8.47,
+  "total_expected_monthly_waste_saved_units": 4409.0,
+  "total_expected_monthly_savings_tl": 491535.67,
+  "total_expected_monthly_co2_saved_kg": 23611.23,
+  "category_salvage_ratios_used": {
+    "Et & Tavuk": 0.1404,
+    "Fırın & Unlu Mamul": 0.1387,
+    "Hazır Gıda": 0.1845,
+    "Meyve & Sebze": 0.192,
+    "Süt & Süt Ürünleri": 0.1457,
+    "Şarküteri": 0.1096
+  },
+  "category_breakdown": [
+    {
+      "category": "Et & Tavuk",
+      "sku_store_pairs": 42,
+      "avg_current_order": 43.96,
+      "avg_rec_order": 38.14,
+      "avg_qty_change_pct": -12.97,
+      "avg_hist_waste_rate": 0.1802,
+      "monthly_waste_saved": 1104.6,
+      "monthly_savings_tl": 314440.23,
+      "monthly_co2_saved_kg": 17346.13
+    },
+    {
+      "category": "Süt & Süt Ürünleri",
+      "sku_store_pairs": 42,
+      "avg_current_order": 86.13,
+      "avg_rec_order": 78.57,
+      "avg_qty_change_pct": -8.3,
+      "avg_hist_waste_rate": 0.1377,
+      "monthly_waste_saved": 630.2,
+      "monthly_savings_tl": 62925.05,
+      "monthly_co2_saved_kg": 3177.55
+    },
+    {
+      "category": "Fırın & Unlu Mamul",
+      "sku_store_pairs": 42,
+      "avg_current_order": 47.65,
+      "avg_rec_order": 42.57,
+      "avg_qty_change_pct": -10.7,
+      "avg_hist_waste_rate": 0.1465,
+      "monthly_waste_saved": 1344.3,
+      "monthly_savings_tl": 34539.45,
+      "monthly_co2_saved_kg": 820.17
+    },
+    {
+      "category": "Meyve & Sebze",
+      "sku_store_pairs": 42,
+      "avg_current_order": 65.86,
+      "avg_rec_order": 62.76,
+      "avg_qty_change_pct": -4.64,
+      "avg_hist_waste_rate": 0.123,
+      "monthly_waste_saved": 672.1,
+      "monthly_savings_tl": 27972.26,
+      "monthly_co2_saved_kg": 540.51
+    },
+    {
+      "category": "Şarküteri",
+      "sku_store_pairs": 42,
+      "avg_current_order": 65.33,
+      "avg_rec_order": 62.19,
+      "avg_qty_change_pct": -4.59,
+      "avg_hist_waste_rate": 0.1513,
+      "monthly_waste_saved": 198.9,
+      "monthly_savings_tl": 27507.36,
+      "monthly_co2_saved_kg": 1244.07
+    },
+    {
+      "category": "Hazır Gıda",
+      "sku_store_pairs": 42,
+      "avg_current_order": 34.07,
+      "avg_rec_order": 30.71,
+      "avg_qty_change_pct": -9.6,
+      "avg_hist_waste_rate": 0.1538,
+      "monthly_waste_saved": 458.9,
+      "monthly_savings_tl": 24151.32,
+      "monthly_co2_saved_kg": 482.81
+    }
+  ],
+  "postgres_rows_written": 252
+}

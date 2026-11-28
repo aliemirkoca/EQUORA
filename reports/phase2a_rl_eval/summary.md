@@ -1,46 +1,67 @@
-# EQUORA Faz 2A — RL Dinamik İndirim Motoru Değerlendirme Raporu
+# EQUORA Faz 2A.2 — RL Dinamik İndirim Motoru Değerlendirme Raporu
 
-## 1. Eğitim ve Ortam Özeti
-- **Birincil Ajan:** `MaskablePPO` (`200,000` adım, `295.9 sn`, cihaz: `cpu`)
-- **Kıyaslama Ajanı:** `DQN` (`120,000` adım, `162.9 sn`)
-- **Kronolojik Epizot Bölmesi:** Train `6,768` parti (`2026-05-29..2026-10-05`) | Out-of-Time Test `2,257` parti (`2026-10-05..2026-11-21`) | Kesişim: `0`
-- **İndirim Penceresi:** `DTE 4 -> 2` | Monotonluk Kısıtı: `True` (İhlal: **`0`**) | Faz 1 Kapısı: `True` (`theta* = 0.54`)
-- **Birim Ekonomi:** EQUORA Komisyonu `%8` | Artık Stok Cezası `0.35x` | CO2 Gölge Fiyatı `2.50 TL/kg`
+## 1. Eğitim, Gözlem Uzayı ve Çıkar Çatışmasız Amaç Özeti
+- **Politika Versiyonu:** `maskable_ppo_v2` (`21` boyutlu durum uzayı, ayrık `pi=[128,128]` / `vf=[128,128]`)
+- **Birincil Ajan:** `MaskablePPO` (`350,000` adım, `1213.0 sn`, en iyi Val Checkpoint: adım `300,000` -> `2,452,952.98 TL`)
+- **Kıyaslama Ajanı:** `DQN` (`120,000` adım, `364.1 sn`)
+- **3'lü Kronolojik Bölme:** Train `5,866` (`2026-05-29..2026-09-18`) | Val `1,354` (`2026-09-18..2026-10-14`) | Test `1,805` (`2026-10-14..2026-11-21`) | Kesişim: **`0`**
+- **Kısıtlar:** `DTE 4 -> 2` | Monotonluk: `True` (İhlal: **`0`**) | Churn Cezası: `0.003` | Faz 1 Kapısı: `theta* = 0.54`
+- **Çıkar Çatışmasız Komisyon Modeli:** Müşteri ödemesi (`gross_revenue_tl`) içinden `%8` EQUORA komisyonu ayrılır; birincil amaç fonksiyonu: `Sosyal-Ekonomik Değer = Gross Gelir - Artık Fire * 0.35 - Artık CO2 * 2.50 TL/kg`.
 
 ## 2. Out-of-Time Test Politika Yarışı (Ortak Rastgele Sayılar — CRN)
-| Politika | Brüt Gelir (TL) | Gelir Artışı | EQUORA Komisyon (TL) | Net Ekonomik Değer (TL) | Artık Fire (Adet) | Fire Azalışı | Önlenen CO2e (kg) | Ort. İndirim | Fiyat Değiş./Ep |
+| Politika | Brüt Gelir (TL) | Market Net (TL) | Komisyon (TL) | Net Eko. (TL) | **Sosyal-Eko. (TL)** | Artık Fire | Fire Azalışı | Önlenen CO2 (kg) | Ort. İnd. |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| NoDiscountPolicy | 6,207,058.50 | +0.00% | 0.00 | 4,314,824.97 | 38,987 | +0.00% | 0.00 | %0.00 | 0.00 |
-| StaticRulePolicy | 6,216,140.02 | +0.15% | 125,008.28 | 4,588,820.94 | 35,692 | +8.45% | 12,603.29 | %5.31 | 0.57 |
-| Phase1MLFixedDiscountPolicy | 6,236,560.34 | +0.48% | 345,351.62 | 5,054,268.64 | 32,018 | +17.88% | 35,053.06 | %11.81 | 0.89 |
-| MyopicExpectedValuePolicy | 5,433,696.54 | -12.46% | 281,072.55 | 4,438,607.67 | 26,671 | +31.59% | 59,581.88 | %24.90 | 0.68 |
-| **MaskablePPO** | 6,158,796.02 | -0.78% | 339,130.38 | **4,959,304.07** | 31,898 | +18.18% | 33,812.88 | %12.34 | 0.67 |
-| DQN_Benchmark | 6,143,656.76 | -1.02% | 267,999.09 | 4,897,058.04 | 31,325 | +19.65% | 36,527.79 | %12.97 | 0.76 |
+| NoDiscountPolicy | 5,093,960.10 | 5,093,960.10 | 0.00 | 3,600,234.93 | 3,243,340.43 | 30,822 | +0.00% | 0.0 | %0.0 |
+| StaticRulePolicy | 5,089,952.06 | 4,987,486.01 | 102,466.05 | 3,706,896.40 | 3,374,802.43 | 28,240 | +8.38% | 9,920.2 | %5.3 |
+| Phase1MLFixedDiscountPolicy | 5,072,872.63 | 4,777,460.67 | 295,411.96 | 3,885,601.41 | 3,601,796.07 | 25,065 | +18.68% | 29,235.7 | %12.1 |
+| MyopicExpectedValuePolicy | 4,322,156.25 | 4,086,981.60 | 235,174.65 | 3,352,785.08 | 3,119,681.04 | 20,679 | +32.91% | 49,516.2 | %26.4 |
+| **MaskablePPO** | 5,073,111.10 | 4,777,680.13 | 295,430.97 | 3,824,393.98 | **3,524,759.69** | 25,618 | +16.88% | 22,904.1 | %11.2 |
+| DQN_Benchmark | 4,987,873.30 | 4,764,829.39 | 223,043.91 | 3,785,676.47 | 3,496,587.57 | 24,659 | +20.00% | 27,122.2 | %12.9 |
 
-## 3. İstatistiksel Anlamlılık (MaskablePPO vs. NoDiscountPolicy — Eşleştirilmiş t-Test)
-| Metrik (Epizot Başına Fark) | Ortalama Fark | %95 Güven Aralığı | t-İstatistiği | p-Değeri | Anlamlı (p<0.01) |
+## 3A. İstatistiksel Anlamlılık: MaskablePPO vs. NoDiscountPolicy (Eşleştirilmiş t-Test)
+| Metrik (Epizot Başına Fark) | Ortalama Fark | %95 Güven Aralığı | t-İstatistiği | p-Değeri | Anlamlı (p<0.05) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| `revenue_tl` | -21.3835 | [-72.3988, +29.6319] | -0.82 | `4.114e-01` | HAYIR |
-| `net_economic_tl` | +285.5468 | [+212.9179, +358.1757] | 7.71 | `1.932e-14` | EVET |
-| `waste_units_reduced` | +3.1409 | [+2.8758, +3.4060] | 23.22 | `3.946e-107` | EVET |
-| `co2_kg_prevented` | +14.9813 | [+12.3840, +17.5786] | 11.31 | `7.264e-29` | EVET |
+| `social_economic_tl` | +155.9109 | [+67.1355, +244.6864] | 3.44 | `5.901e-04` | EVET |
+| `net_economic_tl` | +124.1878 | [+42.1007, +206.2749] | 2.97 | `3.064e-03` | EVET |
+| `gross_revenue_tl` | -11.5507 | [-70.6583, +47.5569] | -0.38 | `7.018e-01` | HAYIR |
+| `waste_units_reduced` | +2.8831 | [+2.6020, +3.1642] | 20.10 | `2.928e-81` | EVET |
+| `co2_kg_prevented` | +12.6892 | [+9.7384, +15.6401] | 8.43 | `7.060e-17` | EVET |
 
-## 4. Hassasiyet ve Stres Testleri (Out-of-Time Test)
+## 3B. İstatistiksel Anlamlılık: MaskablePPO vs. Phase1MLFixedDiscountPolicy (Eşleştirilmiş t-Test)
+| Metrik (Epizot Başına Fark) | Ortalama Fark | %95 Güven Aralığı | t-İstatistiği | p-Değeri | Anlamlı (p<0.05) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `social_economic_tl` | -42.6794 | [-122.7925, +37.4336] | -1.04 | `2.965e-01` | HAYIR |
+| `net_economic_tl` | -33.9099 | [-107.0657, +39.2458] | -0.91 | `3.637e-01` | HAYIR |
+| `gross_revenue_tl` | +0.1321 | [-49.7853, +50.0495] | 0.01 | `9.959e-01` | HAYIR |
+| `waste_units_reduced` | -0.3064 | [-0.5165, -0.0963] | -2.86 | `4.311e-03` | EVET |
+| `co2_kg_prevented` | -3.5078 | [-6.4337, -0.5819] | -2.35 | `1.889e-02` | EVET |
+
+## 4. Kategori Bazlı RL Kurtarma Oranları (Smart Reorder Girdisi)
+| Kategori | RL Salvage Ratio |
+| :--- | :---: |
+| Et & Tavuk | `%14.04` |
+| Fırın & Unlu Mamul | `%13.87` |
+| Hazır Gıda | `%18.45` |
+| Meyve & Sebze | `%19.20` |
+| Süt & Süt Ürünleri | `%14.57` |
+| Şarküteri | `%10.96` |
+
+## 5. Hassasiyet ve Stres Testleri (Out-of-Time Test)
 
 ### SKT Gün Sonuna Kadar İndirim (DISCOUNT_STOP_DTE=0)
-| Politika | Brüt Gelir (TL) | Gelir Artışı | EQUORA Komisyon (TL) | Net Ekonomik Değer (TL) | Artık Fire (Adet) | Fire Azalışı | Önlenen CO2e (kg) | Ort. İndirim |
+| Politika | Brüt Gelir (TL) | Komisyon (TL) | Net Eko. (TL) | **Sosyal-Eko. (TL)** | Artık Fire | Fire Azalışı | Önlenen CO2 (kg) | Ort. İnd. |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| NoDiscountPolicy | 9,709,260.10 | +0.00% | 0.00 | 9,042,797.13 | 12,205 | +0.00% | 0.00 | %0.00 |
-| StaticRulePolicy | 8,650,848.90 | -10.90% | 304,928.45 | 8,532,682.30 | 6,896 | +43.50% | 22,870.44 | %13.96 |
-| Phase1MLFixedDiscountPolicy | 8,658,915.93 | -10.82% | 531,862.24 | 8,803,320.86 | 6,523 | +46.55% | 27,635.69 | %14.24 |
-| MyopicExpectedValuePolicy | 8,391,617.54 | -13.57% | 508,194.36 | 8,581,273.99 | 5,535 | +54.65% | 34,497.55 | %15.51 |
-| **MaskablePPO** | 8,756,330.94 | -9.81% | 539,655.32 | **8,885,467.16** | 7,033 | +42.38% | 24,071.58 | %13.48 |
+| NoDiscountPolicy | 7,803,794.00 | 0.00 | 7,258,510.70 | 7,123,055.63 | 9,903 | +0.00% | 0.0 | %0.0 |
+| StaticRulePolicy | 7,037,211.31 | 245,765.94 | 6,721,983.11 | 6,640,994.39 | 5,208 | +47.41% | 21,786.5 | %13.9 |
+| Phase1MLFixedDiscountPolicy | 7,077,971.14 | 439,360.82 | 6,815,139.66 | 6,746,547.97 | 4,615 | +53.40% | 26,745.4 | %14.4 |
+| MyopicExpectedValuePolicy | 6,783,401.57 | 409,901.30 | 6,566,083.35 | 6,512,275.92 | 4,008 | +59.53% | 32,659.1 | %16.2 |
+| **MaskablePPO** | 7,318,392.94 | 458,594.88 | 6,983,262.87 | **6,896,344.25** | 5,625 | +43.20% | 19,414.6 | %11.7 |
 
 ### Stratejik Tüketici Yamyamlaşma Stresi (CANNIBALIZATION=0.15)
-| Politika | Brüt Gelir (TL) | Gelir Artışı | EQUORA Komisyon (TL) | Net Ekonomik Değer (TL) | Artık Fire (Adet) | Fire Azalışı | Önlenen CO2e (kg) | Ort. İndirim |
+| Politika | Brüt Gelir (TL) | Komisyon (TL) | Net Eko. (TL) | **Sosyal-Eko. (TL)** | Artık Fire | Fire Azalışı | Önlenen CO2 (kg) | Ort. İnd. |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| NoDiscountPolicy | 6,308,177.30 | +0.00% | 0.00 | 4,451,335.36 | 38,423 | +0.00% | 0.00 | %0.00 |
-| StaticRulePolicy | 6,291,454.22 | -0.27% | 130,359.56 | 4,701,699.51 | 35,180 | +8.44% | 12,631.45 | %5.26 |
-| Phase1MLFixedDiscountPolicy | 6,170,884.59 | -2.18% | 342,322.96 | 4,964,482.68 | 32,698 | +14.90% | 29,913.49 | %11.81 |
-| MyopicExpectedValuePolicy | 5,436,874.17 | -13.81% | 282,919.92 | 4,450,269.37 | 27,871 | +27.46% | 57,780.55 | %24.99 |
-| **MaskablePPO** | 6,195,253.21 | -1.79% | 344,272.32 | **5,019,394.08** | 32,273 | +16.01% | 32,507.52 | %12.38 |
+| NoDiscountPolicy | 5,045,595.30 | 0.00 | 3,534,942.45 | 3,174,417.32 | 30,876 | +0.00% | 0.0 | %0.0 |
+| StaticRulePolicy | 5,027,923.28 | 99,167.23 | 3,619,549.35 | 3,281,846.03 | 28,411 | +7.98% | 9,128.7 | %5.2 |
+| Phase1MLFixedDiscountPolicy | 5,007,546.24 | 282,534.92 | 3,778,464.40 | 3,480,247.32 | 25,434 | +17.63% | 24,923.2 | %12.1 |
+| MyopicExpectedValuePolicy | 4,264,541.53 | 222,974.61 | 3,233,089.64 | 2,986,683.60 | 21,682 | +29.78% | 45,647.6 | %26.3 |
+| **MaskablePPO** | 5,067,529.49 | 287,333.62 | 3,806,833.09 | **3,503,100.63** | 25,763 | +16.56% | 22,717.1 | %11.1 |

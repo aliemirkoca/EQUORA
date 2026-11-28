@@ -1,19 +1,19 @@
-"""Faz 2A — Tarihsel Epizot Havuzu Üreticisi (DiscountEpisodeBuilder).
+"""Faz 2A.2 — Kronolojik 3'lü Tarihsel Epizot Havuzu Üreticisi (DiscountEpisodeBuilder).
 
 Girdi:
     - `data/ml/features.parquet` (Faz 1 kapanmış partilerinin günlük özellikleri)
     - `CO2ImpactCalculator` (ürün ağırlığı ve kg CO2e / kg katsayısı).
 
 Çıktı:
-    - Sızıntısız kronolojik olarak ayrılmış `train_episodes` (%75) ve
-      `test_episodes` (%25) `BatchEpisode` listeleri (`EpisodePool`).
+    - Sızıntısız kronolojik olarak ayrılmış `train_episodes` (%65),
+      `val_episodes` (%15 — Val Best Checkpoint seçimi için) ve
+      `test_episodes` (%20 — Out-of-Time nihai yarış için) listeleri (`EpisodePool`).
 
 Rol:
-    - Her benzersiz parti için indirim penceresine giriş anındaki
-      (`DTE <= DISCOUNT_START_MAX_DTE` içindeki ilk gözlem günü) gerçek durum
-      kesitini Polars `LazyFrame` ile çıkarır; partileri `first_in_date`
-      sırasına göre kronolojik bölerek RL ajanının eğitimde hiç görmediği
-      gelecek dönem partilerinde (Out-of-Time Test) değerlendirilmesini sağlar.
+    - Her benzersiz parti için indirim penceresine giriş anındaki ilk gözlem
+      gününü Polars `LazyFrame` ile çıkarır; partileri `first_in_date` sırasına
+      göre kronolojik 3 kümeye bölerek tüm çiftlerde sıfır `batch_id` kesişimini
+      `assert` ile doğrular.
 """
 
 from __future__ import annotations
@@ -61,17 +61,19 @@ class BatchEpisode:
 
 @dataclass
 class EpisodePool:
-    """Kronolojik Train / Out-of-Time Test epizot havuzu ve doğrulama istatistikleri."""
+    """Kronolojik Train / Val / Out-of-Time Test epizot havuzu ve doğrulama istatistikleri."""
 
     train_episodes: list[BatchEpisode]
+    val_episodes: list[BatchEpisode]
     test_episodes: list[BatchEpisode]
     train_date_range: tuple[date, date]
+    val_date_range: tuple[date, date]
     test_date_range: tuple[date, date]
     batch_overlap: int
 
 
 class DiscountEpisodeBuilder:
-    """Polars LazyFrame tabanlı, kronolojik Train/Test RL epizot havuzu üreticisi."""
+    """Polars LazyFrame tabanlı, kronolojik Train/Val/Test RL epizot havuzu üreticisi."""
 
     def __init__(
         self,
@@ -143,23 +145,36 @@ class DiscountEpisodeBuilder:
         ]
 
         n_total = len(episodes)
-        if n_total < 20:
+        if n_total < 30:
             raise ValueError(f"RL eğitimi için yetersiz epizot sayısı: {n_total}")
 
-        split_idx = int(n_total * self.rl_config.TRAIN_EPISODE_RATIO)
-        train_eps = episodes[:split_idx]
-        test_eps = episodes[split_idx:]
+        # 3'lü kronolojik bölme: Train (%65) -> Validation (%15) -> Out-of-Time Test (%20)
+        train_end = int(n_total * self.rl_config.TRAIN_EPISODE_RATIO)
+        val_end = int(
+            n_total * (self.rl_config.TRAIN_EPISODE_RATIO + self.rl_config.VAL_EPISODE_RATIO)
+        )
 
-        # Kronolojik sızıntısızlık doğrulaması
+        train_eps = episodes[:train_end]
+        val_eps = episodes[train_end:val_end]
+        test_eps = episodes[val_end:]
+
+        # Tüm çiftler arasında sıfır batch_id kesişimi doğrulaması
         train_ids = {ep.batch_id for ep in train_eps}
+        val_ids = {ep.batch_id for ep in val_eps}
         test_ids = {ep.batch_id for ep in test_eps}
-        overlap = len(train_ids & test_ids)
-        assert overlap == 0, f"RL Train/Test batch_id kesişimi sıfır değil: {overlap}"
+        overlap = (
+            len(train_ids & val_ids)
+            + len(train_ids & test_ids)
+            + len(val_ids & test_ids)
+        )
+        assert overlap == 0, f"RL Train/Val/Test batch_id kesişimi sıfır değil: {overlap}"
 
         return EpisodePool(
             train_episodes=train_eps,
+            val_episodes=val_eps,
             test_episodes=test_eps,
             train_date_range=(train_eps[0].first_in_date, train_eps[-1].first_in_date),
+            val_date_range=(val_eps[0].first_in_date, val_eps[-1].first_in_date),
             test_date_range=(test_eps[0].first_in_date, test_eps[-1].first_in_date),
             batch_overlap=overlap,
         )

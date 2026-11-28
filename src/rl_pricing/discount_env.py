@@ -74,7 +74,7 @@ class EquoraDiscountEnv(gym.Env[np.ndarray, int]):
         self.observation_space = spaces.Box(
             low=0.0,
             high=1.0,
-            shape=(18,),
+            shape=(21,),
             dtype=np.float32,
         )
         self.action_space = spaces.Discrete(len(config.DISCOUNT_GRID))
@@ -109,6 +109,7 @@ class EquoraDiscountEnv(gym.Env[np.ndarray, int]):
 
         # Epizot birikimli iş & ESG sayaçları
         self._ep_revenue_tl: float = 0.0
+        self._ep_market_net_revenue_tl: float = 0.0
         self._ep_commission_tl: float = 0.0
         self._ep_sold_units: int = 0
         self._ep_discount_sum: float = 0.0
@@ -197,7 +198,7 @@ class EquoraDiscountEnv(gym.Env[np.ndarray, int]):
         self._last_q_hat = float(q_hat)
 
     def _get_obs(self) -> np.ndarray:
-        """18 boyutlu [0.0, 1.0] aralığında float32 gözlem vektörü üretir."""
+        """21 boyutlu [0.0, 1.0] aralığında float32 gözlem vektörü üretir (Faz 2A.2)."""
         ep = self._ep
         rem = float(self._remaining_qty)
         up = float(self._upstream_qty)
@@ -235,6 +236,25 @@ class EquoraDiscountEnv(gym.Env[np.ndarray, int]):
         store_mult = self.demand_model.get_store_multiplier(ep.store_id)
         store_mult_norm = np.clip((store_mult - 0.70) / 0.60, 0.0, 1.0)
 
+        # Faz 2A.2 Yeni 3 Yüksek Sinyalli Özellik (19, 20, 21):
+        # 19) İndirim penceresinde kalan karar adımı oranı
+        steps_left = max(1, self._dte - self.config.DISCOUNT_STOP_DTE + 1)
+        max_window_steps = max(
+            1, self.config.DISCOUNT_START_MAX_DTE - self.config.DISCOUNT_STOP_DTE + 1
+        )
+        steps_left_norm = np.clip(float(steps_left) / float(max_window_steps), 0.0, 1.0)
+        # 20) Pencere içi beklenen talep karşılama oranı (1.0 => normal hızla eriyebilir)
+        window_cover_ratio = (
+            np.clip((self._vel_7d * float(steps_left)) / max(rem + up, 1.0), 0.0, 2.0) / 2.0
+        )
+        # 21) Ürünün CO2 gölge maliyet / birim fiyat yoğunluğu (Et & Peynir'de yüksek sinyal!)
+        unit_co2_shadow = (
+            ep.unit_weight_kg
+            * ep.co2_factor_kg_per_kg
+            * self.config.CO2_SHADOW_PRICE_TL_PER_KG
+        )
+        co2_value_ratio = np.clip(unit_co2_shadow / max(ep.unit_price, 1.0), 0.0, 1.0)
+
         obs = np.array(
             [
                 remaining_ratio,
@@ -255,6 +275,9 @@ class EquoraDiscountEnv(gym.Env[np.ndarray, int]):
                 is_payday,
                 cat_code_norm,
                 store_mult_norm,
+                steps_left_norm,
+                window_cover_ratio,
+                co2_value_ratio,
             ],
             dtype=np.float32,
         )
@@ -343,6 +366,7 @@ class EquoraDiscountEnv(gym.Env[np.ndarray, int]):
 
         # Epizot iş sayaçlarını sıfırla
         self._ep_revenue_tl = 0.0
+        self._ep_market_net_revenue_tl = 0.0
         self._ep_commission_tl = 0.0
         self._ep_sold_units = 0
         self._ep_discount_sum = 0.0
@@ -381,22 +405,28 @@ class EquoraDiscountEnv(gym.Env[np.ndarray, int]):
             prev_discount_rate=self._prev_discount,
         )
 
-        # 2) Günlük gelir, EQUORA komisyonu ve ara adım ödülü
+        # 2) Çıkar Çatışmasız Ekosistem Gelir Paylaşımı ve Ara Adım Ödülü (Faz 2A.2):
+        #    Toplam müşteri ödemesi = gross_sale_tl (ekosisteme kurtarılan nakit)
+        #    Bunun içinden: EQUORA komisyonu = gross_sale_tl * gamma_comm (d_t > 0 ise)
+        #                   Market net geliri = gross_sale_tl - commission_tl
+        #    Ödül komisyonu çift saymaz -> gereksiz indirimle komisyon koparma teşviki sıfırlanır!
         gross_sale_tl = float(outcome.batch_sold) * self._ep.unit_price * (1.0 - discount_rate)
         commission_tl = (
             gross_sale_tl * self.config.EQUORA_COMMISSION_RATE
             if discount_rate > 1e-9
             else 0.0
         )
+        market_net_tl = gross_sale_tl - commission_tl
         churn_flag = 1.0 if discount_rate > self._prev_discount + 1e-9 else 0.0
 
-        # Ara adım ödülü: (Gelir + Komisyon) / V_init - etiket değişim cezası
-        step_reward = (gross_sale_tl + commission_tl) / self._v_init - (
+        # Ara adım ödülü: gross_sale_tl / V_init - etiket değişim cezası
+        step_reward = (gross_sale_tl / self._v_init) - (
             self.config.PRICE_CHURN_PENALTY * churn_flag
         )
 
         # Sayaçları güncelle
         self._ep_revenue_tl += gross_sale_tl
+        self._ep_market_net_revenue_tl += market_net_tl
         self._ep_commission_tl += commission_tl
         self._ep_sold_units += int(outcome.batch_sold)
         self._ep_discount_sum += discount_rate
@@ -465,6 +495,8 @@ class EquoraDiscountEnv(gym.Env[np.ndarray, int]):
             "risk_index": round(self._last_risk_index, 4),
             "prev_discount": self._prev_discount,
             "revenue_tl": round(self._ep_revenue_tl, 2),
+            "gross_revenue_tl": round(self._ep_revenue_tl, 2),
+            "market_net_revenue_tl": round(self._ep_market_net_revenue_tl, 2),
             "equora_commission_tl": round(self._ep_commission_tl, 2),
             "sold_units": int(self._ep_sold_units),
             "residual_waste_units": int(round(w_res)),

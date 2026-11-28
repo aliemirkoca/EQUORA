@@ -1,18 +1,19 @@
-"""Faz 2A — RL Dinamik İndirim Merkezi Yapılandırma Modülü (RLPricingConfig).
+"""Faz 2A.2 — RL Dinamik İndirim Merkezi Yapılandırma Modülü (RLPricingConfig).
 
 Girdi:
     - Proje kök dizini ve Faz 1 artifact yolları (`models/hurdle_v1/`, `data/ml/`).
 
 Çıktı:
-    - Faz 2A ortamı (`EquoraDiscountEnv`), karşı-olgusal talep modeli
-      (`CounterfactualDemandModel`), eğitim (`RLPricingTrainer`) ve canlı öneri
-      servisi (`LiveDiscountRecommender`) için merkezi `RLPricingConfig` nesnesi.
+    - Faz 2A.2 ortamı (`EquoraDiscountEnv`, 21-boyut), karşı-olgusal talep modeli
+      (`CounterfactualDemandModel`), Val Best-Checkpoint eğitim orkestratörü
+      (`RLPricingTrainer`) ve açıklanabilir canlı öneri servisi
+      (`LiveDiscountRecommender`) için merkezi `RLPricingConfig` nesnesi.
 
 Rol:
-    - İndirim aksiyon uzayını, pencere sınırlarını (`DISCOUNT_START_MAX_DTE`,
-      `DISCOUNT_STOP_DTE`), monotonluk/kapı kısıtlarını, birim ekonomi + ESG
-      ödül ağırlıklarını, talep elastikiyeti parametrelerini ve eğitim yollarını
-      tek noktadan yönetir.
+    - İndirim aksiyon uzayını, pencere sınırlarını, monotonluk/kapı kısıtlarını,
+      çıkar çatışmasız birim ekonomi + ESG ödül ağırlıklarını, 3'lü kronolojik
+      epizot bölmesini (%65 Train / %15 Val / %20 Test) ve PPO/DQN eğitim
+      hiperparametrelerini tek noktadan yönetir.
 """
 
 from __future__ import annotations
@@ -38,35 +39,36 @@ def _default_category_elasticity_mult() -> dict[str, float]:
 
 @dataclass
 class RLPricingConfig:
-    """EQUORA Faz 2A RL Dinamik İndirim merkezi yapılandırma sınıfı."""
+    """EQUORA Faz 2A.2 RL Dinamik İndirim merkezi yapılandırma sınıfı."""
 
     # -------------------------------------------------------------------------
-    # 1) Aksiyon Uzayı (6 Kademeli Ayrık İndirim Oranı)
+    # 1) Aksiyon Uzayı (6 Kademeli Ayrık İndirim Oranı) & Versiyon
     # -------------------------------------------------------------------------
     DISCOUNT_GRID: tuple[float, ...] = (0.00, 0.10, 0.20, 0.30, 0.40, 0.50)
+    POLICY_VERSION: str = "maskable_ppo_v2"
 
     # -------------------------------------------------------------------------
     # 2) İndirim Penceresi Sınırları (DTE = days_to_expiry)
     # -------------------------------------------------------------------------
-    # SKT'ye en fazla 4 gün kala indirim başlar
-    DISCOUNT_START_MAX_DTE: int = 4
-    # DTE=2 gün sonuna kadar indirim aktif (DTE=1 artık stoğu Faz 2B sosyal yardıma devredilir)
-    # Not: Stres testi / ablation için `0` (SKT gün sonuna kadar indirim) modu desteklenir.
-    DISCOUNT_STOP_DTE: int = 2
+    DISCOUNT_START_MAX_DTE: int = 4     # SKT'ye en fazla 4 gün kala indirim başlar
+    DISCOUNT_STOP_DTE: int = 2          # DTE=2 gün sonuna kadar (DTE=1 artık -> Faz 2B)
 
     # -------------------------------------------------------------------------
-    # 3) Operasyonel Kısıtlar (Ablation için açılıp kapatılabilir)
+    # 3) Operasyonel Kısıtlar (Faz 2A.2 İnce Ayarlı)
     # -------------------------------------------------------------------------
     ENFORCE_MONOTONIC_DISCOUNT: bool = True   # d_t >= d_{t-1} (indirim geri alınmaz)
     GATE_WITH_PHASE1_THRESHOLD: bool = True   # p_hat < theta* ve prev_d=0 ise 0% maskelenir
-    PRICE_CHURN_PENALTY: float = 0.015        # Gereksiz günlük etiket değişim cezası (normalize)
+    # Eskisi 0.015'ti -> kademeli indirimi (0%->10%->20%) baskıladığı için 0.003'e çekildi
+    PRICE_CHURN_PENALTY: float = 0.003
 
     # -------------------------------------------------------------------------
-    # 4) Birim Ekonomi & ESG Ödül Ağırlıkları
+    # 4) Çıkar Çatışmasız Birim Ekonomi & ESG Ödül Ağırlıkları
     # -------------------------------------------------------------------------
-    UNIT_COST_RATIO: float = 0.65             # COGS / unit_price (referans metrikler)
-    EQUORA_COMMISSION_RATE: float = 0.08      # İndirimli satışlardan %8 EQUORA komisyonu
-    RESIDUAL_WASTE_PENALTY_MULT: float = 0.35 # Pencere sonu artık stoğun imha/devir ceza çarpanı
+    UNIT_COST_RATIO: float = 0.65             # COGS / unit_price
+    # Komisyon müşteri ödemesi içinden ayrılır (market_net = gross*(1-comm));
+    # RL ödülüne eklenmez -> komisyon koparmak için gereksiz indirim teşviki sıfırlanır!
+    EQUORA_COMMISSION_RATE: float = 0.08
+    RESIDUAL_WASTE_PENALTY_MULT: float = 0.35 # Pencere sonu artık imha/devir ceza çarpanı
     CO2_SHADOW_PRICE_TL_PER_KG: float = 2.50  # Önlenen/oluşan CO2e'nin TL gölge fiyatı
 
     # -------------------------------------------------------------------------
@@ -79,20 +81,23 @@ class RLPricingConfig:
     )
 
     # -------------------------------------------------------------------------
-    # 6) RL Eğitim & Epizot Bölme Ayarları
+    # 6) RL Eğitim & 3'lü Kronolojik Epizot Bölme Ayarları (%65 / %15 / %20)
     # -------------------------------------------------------------------------
-    TOTAL_TIMESTEPS: int = 200_000
+    TOTAL_TIMESTEPS: int = 350_000
     DQN_TIMESTEPS: int = 120_000
+    VAL_EVAL_FREQ_STEPS: int = 25_000
     SEED: int = 42
-    TRAIN_EPISODE_RATIO: float = 0.75
-    TEST_EPISODE_RATIO: float = 0.25
+    TRAIN_EPISODE_RATIO: float = 0.65
+    VAL_EPISODE_RATIO: float = 0.15
+    TEST_EPISODE_RATIO: float = 0.20
 
-    # MaskablePPO Hiperparametreleri
+    # MaskablePPO Hiperparametreleri (lineer LR decay + ayrık pi/vf [128, 128])
     PPO_LEARNING_RATE: float = 3e-4
+    PPO_LR_END_FRACTION: float = 0.10         # 3e-4 -> 3e-5 lineer düşüş
     PPO_GAMMA: float = 0.99
-    PPO_ENT_COEF: float = 0.01
+    PPO_ENT_COEF: float = 0.005
     PPO_N_STEPS: int = 2048
-    PPO_BATCH_SIZE: int = 128
+    PPO_BATCH_SIZE: int = 256
     PPO_NET_ARCH: tuple[int, ...] = (128, 128)
 
     # DQN Kıyaslama Hiperparametreleri
@@ -113,10 +118,13 @@ class RLPricingConfig:
     USE_POSTGRES: bool = True
 
     def __post_init__(self) -> None:
-        total = round(self.TRAIN_EPISODE_RATIO + self.TEST_EPISODE_RATIO, 6)
+        total = round(
+            self.TRAIN_EPISODE_RATIO + self.VAL_EPISODE_RATIO + self.TEST_EPISODE_RATIO,
+            6,
+        )
         if abs(total - 1.0) > 1e-6:
             raise ValueError(
-                f"TRAIN_EPISODE_RATIO + TEST_EPISODE_RATIO = 1.0 olmalıdır, bulunan: {total}"
+                f"TRAIN + VAL + TEST oranı 1.0 olmalıdır, bulunan: {total}"
             )
         if self.DISCOUNT_STOP_DTE < 0 or self.DISCOUNT_STOP_DTE > self.DISCOUNT_START_MAX_DTE:
             raise ValueError(
@@ -132,6 +140,10 @@ class RLPricingConfig:
     @property
     def ppo_model_path(self) -> Path:
         return self.RL_MODEL_DIR / "maskable_ppo.zip"
+
+    @property
+    def best_ppo_model_path(self) -> Path:
+        return self.RL_MODEL_DIR / "best_maskable_ppo.zip"
 
     @property
     def dqn_model_path(self) -> Path:
