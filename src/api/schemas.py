@@ -103,12 +103,23 @@ class RiskDashboardKpis(BaseModel):
     approved_count: int
 
 
+class DonationPreviewSummary(BaseModel):
+    matched_org_count: int = 0
+    confirmed_org_count: int = 0
+    top_org_name: str | None = None
+    top_org_district: str | None = None
+    top_org_distance_km: float | None = None
+    top_org_pickup_window: str | None = None
+    total_matched_units: int = 0
+
+
 class RiskRecommendationsResponse(BaseModel):
     data_source: Literal["postgres", "parquet"]
     snapshot_date: str | None
     kpis: RiskDashboardKpis
     categories: list[str]
     items: list[RiskRecommendationItem]
+    donation_preview_summary: DonationPreviewSummary | None = None
 
 
 class ManagerActionRequest(BaseModel):
@@ -276,3 +287,131 @@ class ReportsOverviewResponse(BaseModel):
     phase2a_rl_eval: dict[str, Any]
     smart_reorder_report: dict[str, Any]
     digital_twin_report: dict[str, Any]
+
+
+# -----------------------------------------------------------------------------
+# Faz 2B: Coğrafi Yardım Kuruluşu & Gıda Bankası Eşleştirme
+# -----------------------------------------------------------------------------
+class StoreLocationInfo(BaseModel):
+    store_id: int
+    store_name: str
+    district: str
+    lat: float
+    lon: float
+    allocated_units: int = 0
+    allocated_batches: int = 0
+
+
+class AidOrganizationInfo(BaseModel):
+    org_id: str
+    org_name: str
+    org_type: str
+    district: str
+    lat: float
+    lon: float
+    has_cold_chain: bool
+    daily_capacity_units: int
+    accepted_categories: list[str]
+    received_units_7d: int
+    pickup_window: str
+    contact_label: str
+    allocated_units: int = 0
+    allocated_batches: int = 0
+    utilization_pct: float = 0.0
+    avg_distance_km: float | None = None
+    avg_eta_minutes: int | None = None
+    estimated_meals: float = 0.0
+    prevented_co2_kg: float = 0.0
+    status: Literal["UNMATCHED", "PROPOSED", "CONFIRMED"] = "UNMATCHED"
+    primary_pickup_code: str | None = None
+
+
+class DonationAllocationItem(BaseModel):
+    snapshot_date: str
+    batch_id: str
+    store_id: int
+    store_name: str
+    product_id: int
+    product_name: str
+    category: str
+    days_to_expiry: int
+    allocated_qty: int
+    estimated_kg: float
+    estimated_meals: float
+    prevented_co2_kg: float
+    requires_cold_chain: bool
+    org_id: str
+    org_name: str
+    org_type: str
+    org_district: str
+    distance_km: float
+    eta_minutes: int
+    pickup_window: str
+    match_score: float
+    match_reason_tr: str
+    pickup_code: str
+    status: Literal["PROPOSED", "CONFIRMED"]
+    confirmed_at: str | None = None
+
+
+class DonationComparisonMetrics(BaseModel):
+    naive_matched_orgs: int
+    equora_matched_orgs: int
+    total_orgs: int
+    naive_gini_daily: float
+    equora_gini_daily: float
+    naive_gini_cum7d: float
+    equora_gini_cum7d: float
+    naive_capacity_violations: int
+    naive_capacity_excess_units: int
+    equora_capacity_violations: int
+    equora_cold_chain_violations: int
+    equora_distance_violations: int
+    naive_avg_distance_km: float
+    equora_avg_distance_km: float
+
+
+class DonationKpis(BaseModel):
+    matched_batches: int
+    matched_units: int
+    estimated_meals: float
+    avg_distance_km: float
+    prevented_co2_kg: float
+    matched_orgs: int
+    confirmed_orgs: int
+    gini_equora: float
+    gini_naive: float
+    capacity_violations: int
+    cold_chain_violations: int
+
+
+class DonationOverviewResponse(BaseModel):
+    data_source: Literal["postgres", "parquet"]
+    snapshot_date: str | None
+    weights: dict[str, float]
+    kpis: DonationKpis
+    comparison: DonationComparisonMetrics
+    stores: list[StoreLocationInfo]
+    organizations: list[AidOrganizationInfo]
+    allocations: list[DonationAllocationItem]
+
+
+class RunMatchingRequest(BaseModel):
+    w_distance: float = Field(default=0.45, ge=0.0, le=1.0)
+    w_equity: float = Field(default=0.35, ge=0.0, le=1.0)
+    w_urgency: float = Field(default=0.20, ge=0.0, le=1.0)
+    preserve_confirmations: bool = True
+
+
+class ConfirmDonationRequest(BaseModel):
+    org_id: str | None = None
+    reset: bool = False
+
+
+class ConfirmDonationResponse(BaseModel):
+    ok: bool = True
+    affected_batches: int
+    affected_orgs: list[str]
+    status: Literal["PROPOSED", "CONFIRMED"]
+    confirmed_at: str | None = None
+    data_source: Literal["postgres", "parquet"]

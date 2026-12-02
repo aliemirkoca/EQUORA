@@ -1,6 +1,6 @@
 {
   "model_version": "hurdle_v2_adapted",
-  "trained_at_utc": "2026-11-28T19:48:58.913463+00:00",
+  "trained_at_utc": "2026-11-28T21:59:01.505255+00:00",
   "random_state": 42,
   "feature_columns": [
     "upstream_fefo_qty",

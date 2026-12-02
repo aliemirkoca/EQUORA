@@ -57,7 +57,7 @@ const ALL_NAV_ITEMS: {
   },
   {
     key: "donation_preview",
-    label: "Bağış Havuzu (Faz 2B)",
+    label: "Bağış & Harita (Faz 2B)",
     roles: ["executive", "partner_preview"],
     icon: <HeartHandshake className="w-4 h-4" />,
   },

@@ -26,6 +26,7 @@ import {
 
 interface RiskAndPricingPageProps {
   selectedStoreId: number | null;
+  onOpenDonations?: () => void;
 }
 
 type ActionFilter = "ALL" | "DISCOUNT_ACTIVE" | "SOCIAL_AID" | "HOLD" | "APPROVED";
@@ -34,6 +35,7 @@ const OVERRIDE_OPTIONS = [0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5];
 
 export const RiskAndPricingPage: React.FC<RiskAndPricingPageProps> = ({
   selectedStoreId,
+  onOpenDonations,
 }) => {
   const [data, setData] = useState<RiskRecommendationsResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -772,13 +774,45 @@ export const RiskAndPricingPage: React.FC<RiskAndPricingPageProps> = ({
             </div>
           </div>
 
-          <div className="bg-white/10 rounded-[14px] p-4 border border-white/10 text-[13px] text-[#CFE3D6] leading-relaxed">
-            <strong className="text-[#FBF6EC] block mb-1">
-              Faz 2B Sosyal Yardım Entegrasyonuna Hazır
-            </strong>
-            RL dinamik fiyatlama penceresi (SKT 4→2 gün) sonunda elde kalması öngörülen
-            ürünler otomatik olarak sosyal yardım havuzunda toplanır; sonraki fazda anonim
-            QR ile yerel gıda bankalarına ve ihtiyaç sahiplerine yönlendirilecektir.
+          <div className="bg-white/10 rounded-[14px] p-4 border border-white/10 text-[13px] text-[#CFE3D6] leading-relaxed space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <strong className="text-[#8FD3A8] text-[12px] uppercase tracking-wider">
+                Eşleşen Öncelikli Kurum (Faz 2B)
+              </strong>
+              {data?.donation_preview_summary && (
+                <span className="text-[11px] font-extrabold bg-white/15 text-[#FBF6EC] px-2 py-0.5 rounded-full">
+                  {data.donation_preview_summary.matched_org_count} kurum aktif
+                </span>
+              )}
+            </div>
+            {data?.donation_preview_summary?.top_org_name ? (
+              <>
+                <div className="text-[15px] font-extrabold text-[#FBF6EC] leading-snug">
+                  {data.donation_preview_summary.top_org_name}
+                </div>
+                <div className="text-[12px] text-[#CFE3D6]">
+                  {data.donation_preview_summary.top_org_district} ·{" "}
+                  <strong className="text-[#FBF6EC]">
+                    {data.donation_preview_summary.top_org_distance_km?.toFixed(1)} km
+                  </strong>{" "}
+                  · {data.donation_preview_summary.top_org_pickup_window}
+                </div>
+                {onOpenDonations && (
+                  <button
+                    type="button"
+                    onClick={onOpenDonations}
+                    className="w-full mt-1 py-2 px-3 rounded-[10px] bg-white/15 hover:bg-white/25 text-[#FBF6EC] text-[12px] font-extrabold transition-colors"
+                  >
+                    İstanbul Haritasında &amp; Kurumlarda Gör →
+                  </button>
+                )}
+              </>
+            ) : (
+              <span>
+                RL dinamik fiyatlama penceresi (SKT 4→2 gün) sonunda elde kalması öngörülen
+                ürünler otomatik olarak coğrafi bağış havuzunda eşleştirilir.
+              </span>
+            )}
           </div>
 
           <button

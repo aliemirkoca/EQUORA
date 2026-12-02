@@ -1,183 +1,209 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
-  HeartHandshake,
   MapPin,
-  QrCode,
-  Scale,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
   Snowflake,
   Truck,
 } from "lucide-react";
 import { equoraApi } from "../api/client";
+import { DonationMap } from "../components/DonationMap";
 import { KpiCard } from "../components/KpiCard";
 import type {
-  RiskRecommendationItem,
-  RiskRecommendationsResponse,
+  AidOrganizationInfo,
+  DonationAllocationItem,
+  DonationOverviewResponse,
 } from "../types/equora";
-import { formatDateTr, formatNumber } from "../utils/formatters";
+import { formatNumber } from "../utils/formatters";
 
 interface DonationPoolPreviewPageProps {
   selectedStoreId: number | null;
 }
 
-const COLD_CHAIN_CATEGORIES = new Set([
-  "Et & Tavuk",
-  "Süt & Süt Ürünleri",
-  "Şarküteri",
-  "Hazır Gıda",
-]);
-
-const CATEGORY_UNIT_KG: Record<string, number> = {
-  "Et & Tavuk": 0.65,
-  "Süt & Süt Ürünleri": 0.75,
-  "Şarküteri": 0.35,
-  "Hazır Gıda": 0.45,
-  "Fırın & Unlu Mamul": 0.4,
-  "Meyve & Sebze": 0.85,
+const ORG_TYPE_LABELS: Record<string, { label: string; chipClass: string }> = {
+  FOOD_BANK: {
+    label: "Gıda Bankası",
+    chipClass: "bg-[#D9EFE1] text-[#1F4D36]",
+  },
+  SOUP_KITCHEN: {
+    label: "Aşevi",
+    chipClass: "bg-[#FDE3CC] text-[#8A3F05]",
+  },
+  DORM_CANTEEN: {
+    label: "Öğrenci Yurdu",
+    chipClass: "bg-blue-100 text-blue-900",
+  },
+  SHELTER: {
+    label: "Barınak",
+    chipClass: "bg-amber-100 text-amber-900",
+  },
 };
 
 export const DonationPoolPreviewPage: React.FC<DonationPoolPreviewPageProps> = ({
   selectedStoreId,
 }) => {
-  const [data, setData] = useState<RiskRecommendationsResponse | null>(null);
+  const [data, setData] = useState<DonationOverviewResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [coldChainOnly, setColdChainOnly] = useState<boolean>(false);
-  const [windowFilter, setWindowFilter] = useState<"ALL" | "DTE0" | "DTE1" | "DTE2PLUS">("ALL");
 
-  const loadPool = useCallback(async () => {
+  const [orgTypeFilter, setOrgTypeFilter] = useState<string>("ALL");
+  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
+  const [expandedOrgId, setExpandedOrgId] = useState<string | null>(null);
+  const [runningMatch, setRunningMatch] = useState<boolean>(false);
+  const [confirmingTarget, setConfirmingTarget] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 3500);
+  }, []);
+
+  const loadOverview = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await equoraApi.getRiskRecommendations({
+      const res = await equoraApi.getDonationsOverview({
         storeId: selectedStoreId,
+        orgType: orgTypeFilter,
       });
       setData(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Bağış havuzu yüklenemedi.");
+      setError(
+        err instanceof Error ? err.message : "Bağış eşleştirme verisi yüklenemedi."
+      );
     } finally {
       setLoading(false);
     }
-  }, [selectedStoreId]);
+  }, [selectedStoreId, orgTypeFilter]);
 
   useEffect(() => {
-    void loadPool();
-  }, [loadPool]);
+    void loadOverview();
+  }, [loadOverview]);
 
-  // Canlı Faz 1 + Faz 2A çıktısından teslim alınabilir bağış havuzu partileri (sıfır mock veri)
-  const poolItems = useMemo(() => {
+  const allocationsByOrg = useMemo(() => {
+    const map = new Map<string, DonationAllocationItem[]>();
+    if (!data) return map;
+    for (const a of data.allocations) {
+      const list = map.get(a.org_id) ?? [];
+      list.push(a);
+      map.set(a.org_id, list);
+    }
+    return map;
+  }, [data]);
+
+  const matchedOrganizations = useMemo(() => {
     if (!data) return [];
-    return data.items
-      .filter((item) => {
-        const isPoolCandidate =
-          item.expected_residual_qty > 0.25 ||
-          item.recommended_action === "SOCIAL_AID" ||
-          item.recommended_action === "URGENT_BULK" ||
-          item.manager_status === "DONATED";
-        if (!isPoolCandidate) return false;
-        if (coldChainOnly && !COLD_CHAIN_CATEGORIES.has(item.category)) return false;
-        if (windowFilter === "DTE0" && item.days_to_expiry > 0) return false;
-        if (windowFilter === "DTE1" && item.days_to_expiry !== 1) return false;
-        if (windowFilter === "DTE2PLUS" && item.days_to_expiry < 2) return false;
-        return true;
-      })
-      .sort((a, b) => {
-        if (a.days_to_expiry !== b.days_to_expiry) {
-          return a.days_to_expiry - b.days_to_expiry;
-        }
-        return b.expected_residual_qty - a.expected_residual_qty;
+    return data.organizations.filter((o) => o.allocated_units > 0);
+  }, [data]);
+
+  const handleRunMatching = async () => {
+    setRunningMatch(true);
+    setError(null);
+    try {
+      await equoraApi.runDonationMatching({
+        w_distance: 0.45,
+        w_equity: 0.35,
+        w_urgency: 0.2,
+        preserve_confirmations: true,
       });
-  }, [data, coldChainOnly, windowFilter]);
-
-  const metrics = useMemo(() => {
-    let totalUnits = 0;
-    let totalKg = 0;
-    let coldChainUnits = 0;
-    let totalCo2Kg = 0;
-    for (const item of poolItems) {
-      const qty =
-        item.manager_status === "DONATED"
-          ? item.remaining_qty
-          : Math.max(0, item.expected_residual_qty);
-      const unitKg = CATEGORY_UNIT_KG[item.category] ?? 0.5;
-      totalUnits += qty;
-      totalKg += qty * unitKg;
-      if (COLD_CHAIN_CATEGORIES.has(item.category)) {
-        coldChainUnits += qty;
-      }
-      const co2PerUnit =
-        item.remaining_qty > 0 ? item.estimated_co2_kg / item.remaining_qty : 0;
-      totalCo2Kg += qty * co2PerUnit;
+      await loadOverview();
+      showToast("Coğrafi & adil MILP eşleştirmesi güncel havuzla yeniden hesaplandı.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Eşleştirme çalıştırılamadı.");
+    } finally {
+      setRunningMatch(false);
     }
-    return {
-      totalUnits,
-      estimatedMeals: totalKg / 0.45, // ~0.45 kg / öğün (FAO standardı)
-      coldChainUnits,
-      totalCo2Kg,
-    };
-  }, [poolItems]);
+  };
 
-  const storeBreakdown = useMemo(() => {
-    const map = new Map<
-      number,
-      {
-        store_id: number;
-        store_label: string;
-        units: number;
-        batches: number;
-        urgentUnits: number;
-        coldUnits: number;
-        categories: Map<string, number>;
+  const handleConfirm = async (org: AidOrganizationInfo | null, reset = false) => {
+    const key = org ? org.org_id : "ALL";
+    setConfirmingTarget(key);
+    setError(null);
+    try {
+      const res = await equoraApi.confirmDonations({
+        org_id: org ? org.org_id : null,
+        reset,
+      });
+      await loadOverview();
+      if (reset) {
+        showToast(
+          org
+            ? `${org.org_name} teslimat onayı geri alındı.`
+            : "Tüm teslimat onayları geri alındı."
+        );
+      } else {
+        showToast(
+          org
+            ? `${org.org_name} teslimatı onaylandı (${res.affected_batches} parti · Kod: ${
+                org.primary_pickup_code ?? "EQ"
+              }).`
+            : `${res.affected_orgs.length} kurumun tüm teslimatları (${res.affected_batches} parti) onaylandı.`
+        );
       }
-    >();
-
-    for (const item of poolItems) {
-      const qty =
-        item.manager_status === "DONATED"
-          ? item.remaining_qty
-          : Math.max(0, item.expected_residual_qty);
-      const existing = map.get(item.store_id) ?? {
-        store_id: item.store_id,
-        store_label: item.store_label,
-        units: 0,
-        batches: 0,
-        urgentUnits: 0,
-        coldUnits: 0,
-        categories: new Map<string, number>(),
-      };
-      existing.units += qty;
-      existing.batches += 1;
-      if (item.days_to_expiry <= 1) existing.urgentUnits += qty;
-      if (COLD_CHAIN_CATEGORIES.has(item.category)) existing.coldUnits += qty;
-      existing.categories.set(
-        item.category,
-        (existing.categories.get(item.category) ?? 0) + qty
-      );
-      map.set(item.store_id, existing);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Teslimat onayı kaydedilemedi.");
+    } finally {
+      setConfirmingTarget(null);
     }
+  };
 
-    return Array.from(map.values()).sort((a, b) => a.store_id - b.store_id);
-  }, [poolItems]);
-
-  const getItemPoolQty = (item: RiskRecommendationItem) =>
-    item.manager_status === "DONATED"
-      ? item.remaining_qty
-      : Math.max(0, item.expected_residual_qty);
+  const giniDrop =
+    data && data.kpis.gini_naive > 0
+      ? data.kpis.gini_naive - data.kpis.gini_equora
+      : 0;
 
   return (
     <div className="space-y-6">
+      {/* Toast bildirimi */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 bg-[#1F4D36] text-[#FBF6EC] px-5 py-3.5 rounded-[14px] shadow-lg border border-[#8FD3A8]/30 flex items-center gap-2.5 text-[14px] font-bold">
+          <CheckCircle2 className="w-4 h-4 text-[#8FD3A8] shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
+
       {/* Başlık */}
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="eq-chip-donation px-3 py-1 text-[11px] uppercase tracking-wider">
-            Kurum Önizleme · Aşevi / Gıda Bankası / KYK Görünümü
+            Faz 2B · Coğrafi &amp; Adil Yardım Kuruluşu Eşleştirme (MILP)
           </span>
           <h1 className="text-[28px] md:text-[32px] font-extrabold text-[#1F4D36] leading-tight mt-2">
-            Bağış havuzu — teslim almaya hazır gıdalar
+            Bağış havuzu ve İstanbul teslimat haritası
           </h1>
           <p className="text-[15px] font-medium text-[#4A5A50] mt-1">
-            Faz 2A dinamik indirim penceresi sonrasında elde kalması öngörülen artık havuzu ve yöneticilerce bağışa ayrılan canlı şube stoğu.
+            İndirim sonrası elde kalacak ürünler; Haversine mesafesi, +4°C soğuk zincir kısıtı, kurum kapasitesi ve Gini adalet dengesiyle en uygun gıda bankası, aşevi, yurt ve barınaklara atanır.
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={runningMatch}
+            onClick={() => void handleRunMatching()}
+            className="eq-btn-primary inline-flex items-center gap-2 px-4 text-[13px] disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${runningMatch ? "animate-spin" : ""}`} />
+            {runningMatch ? "Eşleştiriliyor..." : "Eşleştirmeyi Yeniden Çalıştır"}
+          </button>
+          <button
+            type="button"
+            disabled={confirmingTarget !== null || !data || data.kpis.matched_batches === 0}
+            onClick={() => void handleConfirm(null, false)}
+            className="eq-btn-orange inline-flex items-center gap-2 px-4 text-[13px] disabled:opacity-50"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            {confirmingTarget === "ALL"
+              ? "Onaylanıyor..."
+              : "Tüm Teslimatları Onayla"}
+          </button>
         </div>
       </section>
 
@@ -187,290 +213,422 @@ export const DonationPoolPreviewPage: React.FC<DonationPoolPreviewPageProps> = (
         </div>
       )}
 
-      {/* 4 KPI Kartı */}
+      {/* Üst 4 KPI Kartı */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
-          label="Teslim alınabilir paket"
-          value={`${formatNumber(metrics.totalUnits, 0)} adet`}
-          sublabel={`${formatNumber(poolItems.length)} canlı partide eşleşmeye hazır`}
-          badgeText="Canlı Havuz"
+          label="Eşleşen paket"
+          value={data ? `${formatNumber(data.kpis.matched_units)} adet` : "—"}
+          sublabel={
+            data
+              ? `${formatNumber(data.kpis.matched_batches)} parti · ${data.kpis.matched_orgs} kurum (${data.kpis.confirmed_orgs} onaylı)`
+              : "Yükleniyor..."
+          }
+          badgeText="0 ihlal"
           badgeTone="mint"
         />
         <KpiCard
-          label="Tahmini öğün eşdeğeri"
-          value={`${formatNumber(metrics.estimatedMeals, 0)} öğün`}
+          label="Kurtarılan öğün"
+          value={data ? `${formatNumber(data.kpis.estimated_meals, 0)} öğün` : "—"}
           accent="green"
-          sublabel="~0,45 kg / öğün (FAO porsiyon standardı)"
+          sublabel={
+            data
+              ? `${formatNumber(data.kpis.prevented_co2_kg / 1000, 1)} ton CO₂e önlendi (~0,45 kg/öğün)`
+              : ""
+          }
         />
         <KpiCard
-          label="Soğuk zincir gerektiren"
-          value={`${formatNumber(metrics.coldChainUnits, 0)} adet`}
-          accent="orange"
-          sublabel="Et, Süt, Şarküteri ve Hazır Gıda (+4°C)"
-          badgeText="Frigorifik"
+          label="Ort. teslim mesafesi"
+          value={data ? `${data.kpis.avg_distance_km.toFixed(2)} km` : "—"}
+          sublabel="Soğuk zincir ≤ 8 km · Standart ≤ 15 km sert kısıtı"
+          badgeText="+4°C Güvenli"
           badgeTone="peach"
         />
         <KpiCard
-          label="Önlenecek karbon"
-          value={`${formatNumber(metrics.totalCo2Kg, 1)} kg`}
+          label="Gini adalet skoru"
+          value={data ? data.kpis.gini_equora.toFixed(3) : "—"}
           accent="green"
-          sublabel="Çöpe gitmek yerine sofraya ulaşınca kurtarılan CO₂e"
+          sublabel={
+            data
+              ? `Naive (${data.kpis.gini_naive.toFixed(3)}) → EQUORA (${data.kpis.gini_equora.toFixed(3)})`
+              : ""
+          }
+          badgeText={giniDrop > 0 ? `-${giniDrop.toFixed(2)} iyileşme` : undefined}
+          badgeTone="mint"
         />
       </section>
 
-      {/* Şube Bazlı Havuz Kartları */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {storeBreakdown.map((st) => (
-          <div key={st.store_id} className="eq-card p-5 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="inline-flex items-center gap-1.5 text-[12px] font-extrabold text-[#2F7D4F]">
-                  <MapPin className="w-3.5 h-3.5" />
-                  Teslim Noktası #{st.store_id}
-                </div>
-                <h2 className="text-[17px] font-extrabold text-[#1F4D36] mt-0.5">
-                  {st.store_label}
-                </h2>
-              </div>
-              <span className="eq-chip-donation px-2.5 py-1 text-[12px]">
-                {formatNumber(st.units, 0)} paket
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-[12px]">
-              <div className="bg-[#FBF6EC] rounded-[10px] p-2.5 border border-[#EADFC8]/70">
-                <span className="text-[#4A5A50] block font-semibold">Acil (SKT ≤ 1 gün)</span>
-                <strong className="text-[#C2410C] text-[15px]">
-                  {formatNumber(st.urgentUnits, 0)} adet
-                </strong>
-              </div>
-              <div className="bg-[#FBF6EC] rounded-[10px] p-2.5 border border-[#EADFC8]/70">
-                <span className="text-[#4A5A50] block font-semibold">Soğuk Zincir</span>
-                <strong className="text-[#1F4D36] text-[15px]">
-                  {formatNumber(st.coldUnits, 0)} adet
-                </strong>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {Array.from(st.categories.entries())
-                .sort((a, b) => b[1] - a[1])
-                .slice(0, 4)
-                .map(([cat, qty]) => (
-                  <span
-                    key={cat}
-                    className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FBF6EC] border border-[#EADFC8] text-[#4A5A50]"
-                  >
-                    {cat}: {formatNumber(qty, 0)}
-                  </span>
-                ))}
-            </div>
+      {/* Etkileşimli İstanbul Haritası Kartı */}
+      <section className="eq-card p-5 md:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[19px] font-extrabold text-[#1F4D36]">
+              İstanbul Mağaza → Yardım Kuruluşu Teslimat Haritası
+            </h2>
+            <p className="text-[13px] font-semibold text-[#4A5A50]">
+              Bir kurum pinine, rotaya veya aşağıdaki kurum kartına tıklayarak o kurumun teslimat hatlarını öne çıkarabilirsiniz.
+            </p>
           </div>
-        ))}
-      </section>
 
-      {/* Ana 2 Sütun: Sol Canlı Paket Listesi + Sağ Faz 2B Yol Haritası Kartı */}
-      <section className="flex flex-wrap items-start gap-6">
-        <div className="eq-card flex-[1_1_740px] min-w-0 p-5 md:p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#EADFC8]">
-            <div>
-              <h2 className="text-[19px] font-extrabold text-[#1F4D36]">
-                Teslim Penceresine Göre Hazır Partiler
-              </h2>
-              <p className="text-[13px] font-semibold text-[#4A5A50]">
-                En yakın son teslim penceresinden başlayarak sıralanmıştır.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {(
-                [
-                  { id: "ALL", label: "Tümü" },
-                  { id: "DTE0", label: "Bugün Acil (DTE 0)" },
-                  { id: "DTE1", label: "Yarın Teslim (DTE 1)" },
-                  { id: "DTE2PLUS", label: "Ön Rezervasyon (DTE 2+)" },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setWindowFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-[10px] text-[12px] font-extrabold ${
-                    windowFilter === f.id
-                      ? "bg-[#1F4D36] text-[#FBF6EC]"
-                      : "bg-[#FBF6EC] text-[#4A5A50] border border-[#EADFC8]"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "ALL", label: "Tümü" },
+                { id: "FOOD_BANK", label: "Gıda Bankası" },
+                { id: "SOUP_KITCHEN", label: "Aşevi" },
+                { id: "DORM_CANTEEN", label: "Öğrenci Yurdu" },
+                { id: "SHELTER", label: "Barınak" },
+              ] as const
+            ).map((f) => (
               <button
+                key={f.id}
                 type="button"
-                onClick={() => setColdChainOnly((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12px] font-extrabold border ${
-                  coldChainOnly
-                    ? "bg-[#FDE3CC] text-[#8A3F05] border-[#C2410C]/40"
-                    : "bg-[#FBF6EC] text-[#4A5A50] border-[#EADFC8]"
+                onClick={() => {
+                  setOrgTypeFilter(f.id);
+                  setSelectedOrgId(null);
+                }}
+                className={`px-3 py-1.5 rounded-[10px] text-[12px] font-extrabold transition-colors ${
+                  orgTypeFilter === f.id
+                    ? "bg-[#1F4D36] text-[#FBF6EC]"
+                    : "bg-[#FBF6EC] text-[#4A5A50] border border-[#EADFC8] hover:border-[#1F4D36]/40"
                 }`}
               >
-                <Snowflake className="w-3.5 h-3.5" />
-                Yalnızca Soğuk Zincir
+                {f.label}
               </button>
-            </div>
+            ))}
+            {selectedOrgId && (
+              <button
+                type="button"
+                onClick={() => setSelectedOrgId(null)}
+                className="px-3 py-1.5 rounded-[10px] text-[12px] font-extrabold bg-[#FDE3CC] text-[#8A3F05]"
+              >
+                Seçimi temizle
+              </button>
+            )}
           </div>
-
-          {loading && !data ? (
-            <div className="py-14 text-center text-[#4A5A50] font-bold">
-              Canlı bağış havuzu yükleniyor...
-            </div>
-          ) : poolItems.length === 0 ? (
-            <div className="py-14 text-center text-[#4A5A50] font-bold">
-              Bu filtrede teslim alınacak parti bulunamadı.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[13px] min-w-[680px]">
-                <thead>
-                  <tr className="border-b border-[#EADFC8] text-[11px] font-extrabold uppercase tracking-wider text-[#4A5A50]">
-                    <th className="py-2.5 pr-3">Ürün &amp; Şube</th>
-                    <th className="py-2.5 px-3">Teslim Penceresi</th>
-                    <th className="py-2.5 px-3">Lojistik</th>
-                    <th className="py-2.5 px-3 text-right">Hazır Paket</th>
-                    <th className="py-2.5 pl-3 text-right">Durum</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EADFC8]/70">
-                  {poolItems.slice(0, 35).map((item) => {
-                    const isCold = COLD_CHAIN_CATEGORIES.has(item.category);
-                    const qty = getItemPoolQty(item);
-                    const isUrgent = item.days_to_expiry <= 1;
-                    return (
-                      <tr key={item.batch_id} className="hover:bg-[#FBF6EC]/60">
-                        <td className="py-3 pr-3">
-                          <div className="font-extrabold text-[#1F4D36]">
-                            {item.product_name}
-                          </div>
-                          <div className="text-[12px] font-semibold text-[#4A5A50]">
-                            {item.store_label} · {item.category}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-extrabold ${
-                              isUrgent
-                                ? "bg-[#FDE3CC] text-[#C2410C]"
-                                : "bg-[#FBF6EC] border border-[#EADFC8] text-[#1F4D36]"
-                            }`}
-                          >
-                            <Clock className="w-3 h-3" />
-                            {item.days_to_expiry <= 0
-                              ? "Bugün Akşam (DTE 0)"
-                              : item.days_to_expiry === 1
-                              ? "Yarın Sabah (DTE 1)"
-                              : `${item.days_to_expiry} gün (${formatDateTr(
-                                  item.expiry_date
-                                )})`}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3">
-                          {isCold ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FDE3CC] text-[#8A3F05] text-[11px] font-extrabold">
-                              <Snowflake className="w-3 h-3" />
-                              +4°C Soğuk Zincir
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#D9EFE1] text-[#1F4D36] text-[11px] font-extrabold">
-                              <Truck className="w-3 h-3" />
-                              Standart Taşıma
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 text-right font-extrabold text-[#1F4D36]">
-                          {formatNumber(qty, 1)} adet
-                        </td>
-                        <td className="py-3 pl-3 text-right">
-                          {item.manager_status === "DONATED" ? (
-                            <span className="eq-chip-donation px-2.5 py-1 text-[11px]">
-                              Market Onayladı ✓
-                            </span>
-                          ) : (
-                            <span className="px-2.5 py-1 rounded-full bg-[#FBF6EC] border border-[#EADFC8] text-[#4A5A50] text-[11px] font-bold">
-                              Faz 2A Artık Tahmini
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
 
-        {/* Sağ Koyu Yeşil Faz 2B Yol Haritası Kartı */}
-        <aside className="flex-[1_1_300px] bg-[#1F4D36] text-[#FBF6EC] rounded-[20px] p-6 space-y-5 shadow-sm">
-          <div className="flex items-start justify-between gap-2">
+        {loading && !data ? (
+          <div className="h-[410px] rounded-[16px] bg-[#FBF6EC] border border-[#EADFC8] flex items-center justify-center text-[#4A5A50] font-bold">
+            İstanbul teslimat haritası yükleniyor...
+          </div>
+        ) : (
+          <DonationMap
+            stores={data?.stores ?? []}
+            organizations={data?.organizations ?? []}
+            allocations={data?.allocations ?? []}
+            selectedStoreId={selectedStoreId}
+            selectedOrgId={selectedOrgId}
+            onSelectOrg={setSelectedOrgId}
+          />
+        )}
+      </section>
+
+      {/* Kurum Bazlı Teslimat Kartları */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-[20px] font-extrabold text-[#1F4D36]">
+              Kurum Bazlı Teslimat Kartları ({matchedOrganizations.length} Aktif Kurum)
+            </h2>
+            <p className="text-[13px] font-semibold text-[#4A5A50]">
+              Her kurumun günlük kapasite doluluğu, soğuk zincir uyumu ve onaylı teslimat kodu aşağıda yer alır.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {matchedOrganizations.map((org) => {
+            const typeMeta = ORG_TYPE_LABELS[org.org_type] ?? {
+              label: org.org_type,
+              chipClass: "bg-[#FBF6EC] text-[#1F4D36]",
+            };
+            const isSelected = selectedOrgId === org.org_id;
+            const isExpanded = expandedOrgId === org.org_id;
+            const isConfirmed = org.status === "CONFIRMED";
+            const items = allocationsByOrg.get(org.org_id) ?? [];
+            const utilWidth = Math.min(100, Math.round(org.utilization_pct));
+
+            return (
+              <article
+                key={org.org_id}
+                onClick={() =>
+                  setSelectedOrgId((prev) => (prev === org.org_id ? null : org.org_id))
+                }
+                className={`rounded-[20px] p-5 bg-white transition-all cursor-pointer space-y-3.5 ${
+                  isSelected
+                    ? "border-2 border-[#1F4D36] shadow-md"
+                    : "border border-[#EADFC8] hover:border-[#2F7D4F]/60"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${typeMeta.chipClass}`}
+                      >
+                        {typeMeta.label}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4A5A50]">
+                        <MapPin className="w-3 h-3 text-[#2F7D4F]" />
+                        {org.district}
+                      </span>
+                      {org.has_cold_chain ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[#FDE3CC] text-[#8A3F05]">
+                          <Snowflake className="w-3 h-3" />
+                          +4°C Soğuk Zincir
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#FBF6EC] border border-[#EADFC8] text-[#4A5A50]">
+                          <Truck className="w-3 h-3" />
+                          Standart
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-[17px] font-extrabold text-[#1F4D36] mt-1.5 leading-snug">
+                      {org.org_name}
+                    </h3>
+                    <div className="text-[12px] font-semibold text-[#4A5A50] mt-0.5 flex flex-wrap items-center gap-x-2">
+                      <span>
+                        Ort. <strong>{org.avg_distance_km?.toFixed(1) ?? "—"} km</strong> (~
+                        {org.avg_eta_minutes ?? "—"} dk)
+                      </span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {org.pickup_window}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <div className="text-[22px] font-extrabold text-[#1F4D36] leading-none">
+                      {formatNumber(org.allocated_units)}
+                      <span className="text-[13px] font-bold text-[#4A5A50] ml-1">paket</span>
+                    </div>
+                    <div className="text-[12px] font-bold text-[#2F7D4F] mt-1">
+                      ~{formatNumber(org.estimated_meals, 0)} öğün ·{" "}
+                      {formatNumber(org.prevented_co2_kg, 0)} kg CO₂e
+                    </div>
+                  </div>
+                </div>
+
+                {/* Kapasite Doluluk Çubuğu */}
+                <div>
+                  <div className="flex items-center justify-between text-[12px] font-bold text-[#4A5A50] mb-1">
+                    <span>
+                      Günlük kapasite doluluğu ({org.allocated_units} /{" "}
+                      {org.daily_capacity_units} paket)
+                    </span>
+                    <span className="text-[#1F4D36] font-extrabold">
+                      %{org.utilization_pct.toFixed(0)}
+                    </span>
+                  </div>
+                  <div className="h-[8px] w-full bg-[#EADFC8] rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#2F7D4F]"
+                      style={{ width: `${utilWidth}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Alt Aksiyon Şeridi */}
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#EADFC8]/70"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedOrgId((prev) => (prev === org.org_id ? null : org.org_id))
+                    }
+                    className="inline-flex items-center gap-1.5 text-[13px] font-extrabold text-[#1F4D36] hover:text-[#2F7D4F]"
+                  >
+                    <span>Atanan {items.length} parti &amp; gerekçe</span>
+                    {isExpanded ? (
+                      <ChevronUp className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    {isConfirmed ? (
+                      <>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-[#D9EFE1] text-[#1F4D36] text-[12px] font-extrabold">
+                          <CheckCircle2 className="w-4 h-4 text-[#2F7D4F]" />
+                          Onaylandı ✓ · Kod: {org.primary_pickup_code}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={confirmingTarget === org.org_id}
+                          onClick={() => void handleConfirm(org, true)}
+                          className="p-2 rounded-[10px] border border-[#EADFC8] text-[#4A5A50] hover:text-[#1F4D36] hover:bg-[#FBF6EC]"
+                          title="Onayı geri al"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={confirmingTarget === org.org_id}
+                        onClick={() => void handleConfirm(org, false)}
+                        className="eq-btn-primary px-4 !min-h-[40px] text-[13px] disabled:opacity-50"
+                      >
+                        {confirmingTarget === org.org_id
+                          ? "Onaylanıyor..."
+                          : "Teslimatı Onayla"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Genişletilebilir Parti Listesi & Eşleştirme Gerekçesi */}
+                {isExpanded && (
+                  <div
+                    className="bg-[#FBF6EC] rounded-[14px] p-3.5 border border-[#EADFC8] space-y-2 max-h-[260px] overflow-y-auto"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {items.map((a) => (
+                      <div
+                        key={a.batch_id}
+                        className="bg-white rounded-[10px] p-2.5 border border-[#EADFC8]/80 flex flex-wrap items-center justify-between gap-2 text-[12px]"
+                      >
+                        <div>
+                          <div className="font-extrabold text-[#1F4D36]">
+                            {a.product_name}{" "}
+                            <span className="font-bold text-[#4A5A50]">
+                              ({a.allocated_qty} adet · SKT {a.days_to_expiry}g)
+                            </span>
+                          </div>
+                          <div className="text-[11px] font-semibold text-[#4A5A50]">
+                            {a.store_name} → {a.match_reason_tr}
+                          </div>
+                        </div>
+                        <span className="font-extrabold text-[#2F7D4F] bg-[#D9EFE1]/60 px-2 py-0.5 rounded-full text-[11px]">
+                          {a.pickup_code}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Alt Kıyaslama Bandı: En Yakına Yığ (Naive) vs EQUORA Adil Eşleştirme */}
+      {data && (
+        <section className="eq-card p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="inline-block text-[11px] font-extrabold uppercase tracking-wider bg-white/15 text-[#8FD3A8] px-3 py-1 rounded-full">
-                Sonraki Faz · Faz 2B Mimarisi
+              <span className="eq-chip-donation px-3 py-1 text-[11px]">
+                Bilimsel Kıyaslama · MILP Optimizasyon Kanıtı
               </span>
-              <h2 className="text-[22px] font-extrabold mt-2.5 leading-snug">
-                Faz 2B Entegrasyon Noktası
+              <h2 className="text-[19px] font-extrabold text-[#1F4D36] mt-2">
+                En Yakına Yığ (Naive) vs. EQUORA Adil Eşleştirme
               </h2>
             </div>
-            <HeartHandshake className="w-7 h-7 text-[#8FD3A8] shrink-0 mt-1" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#D9EFE1] text-[#1F4D36] text-[12px] font-extrabold">
+              <ShieldCheck className="w-4 h-4 text-[#2F7D4F]" />
+              0 kapasite aşımı · 0 soğuk zincir ihlali · 0 mesafe ihlali
+            </span>
           </div>
 
-          <p className="text-[13px] text-[#CFE3D6] leading-relaxed">
-            Bu ekrandaki tüm rakamlar <strong className="text-[#FBF6EC]">%100 gerçek</strong>{" "}
-            Faz 1 + Faz 2A.2 çıktısıdır. Faz 2B modülü eklendiğinde bu canlı havuz doğrudan
-            aşağıdaki 3 mekanizmaya bağlanacaktır:
-          </p>
-
-          <div className="space-y-3 text-[13px]">
-            <div className="bg-white/10 rounded-[14px] p-3.5 border border-white/10 flex items-start gap-3">
-              <Scale className="w-4 h-4 text-[#8FD3A8] shrink-0 mt-0.5" />
-              <div>
-                <div className="font-extrabold text-[#FBF6EC]">
-                  Adil Dağıtım (Gini Kısıtlı Eşleştirme)
-                </div>
-                <div className="text-[#CFE3D6] text-[12px] mt-0.5">
-                  Aşevleri, gıda bankaları ve öğrenci yurtları arasında ihtiyaç puanı ve
-                  kapasiteye göre adil paylaştırma.
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white/10 rounded-[14px] p-3.5 border border-white/10 flex items-start gap-3">
-              <Truck className="w-4 h-4 text-[#F08A3C] shrink-0 mt-0.5" />
-              <div>
-                <div className="font-extrabold text-[#FBF6EC]">
-                  Soğuk Zincir &amp; Mesafe Optimizasyonu
-                </div>
-                <div className="text-[#CFE3D6] text-[12px] mt-0.5">
-                  Et/Süt partileri yalnızca +4°C araçlı ve &lt; 30 dk mesafedeki kurumlara
-                  öncelikli atanır.
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white/10 rounded-[14px] p-3.5 border border-white/10 flex items-start gap-3">
-              <QrCode className="w-4 h-4 text-[#8FD3A8] shrink-0 mt-0.5" />
-              <div>
-                <div className="font-extrabold text-[#FBF6EC]">
-                  Anonim QR ile İtibar Koruyucu Teslim
-                </div>
-                <div className="text-[#CFE3D6] text-[12px] mt-0.5">
-                  Kişisel kimlik ifşası olmadan şifreli tek kullanımlık QR kod ile mağaza
-                  teslimatı ve otomatik ESG bağış makbuzu.
-                </div>
-              </div>
-            </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[13px] min-w-[620px]">
+              <thead>
+                <tr className="border-b border-[#EADFC8] text-[11px] font-extrabold uppercase tracking-wider text-[#4A5A50]">
+                  <th className="py-2.5 pr-3">Metrik</th>
+                  <th className="py-2.5 px-3 text-right">En Yakına Yığ (Naive)</th>
+                  <th className="py-2.5 px-3 text-right">EQUORA Adil MILP</th>
+                  <th className="py-2.5 pl-3 text-right">Kazanım</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EADFC8]/70">
+                <tr>
+                  <td className="py-2.5 pr-3 font-bold text-[#1F4D36]">
+                    Eşleşen Yardım Kuruluşu
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-[#4A5A50]">
+                    {data.comparison.naive_matched_orgs} / {data.comparison.total_orgs}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-extrabold text-[#2F7D4F]">
+                    {data.comparison.equora_matched_orgs} / {data.comparison.total_orgs}
+                  </td>
+                  <td className="py-2.5 pl-3 text-right font-extrabold text-[#2F7D4F]">
+                    Tam kapsama
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 pr-3 font-bold text-[#1F4D36]">
+                    Günlük Dağıtım Gini Katsayısı (↓ daha adil)
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-[#C2410C]">
+                    {data.comparison.naive_gini_daily.toFixed(4)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-extrabold text-[#2F7D4F]">
+                    {data.comparison.equora_gini_daily.toFixed(4)}
+                  </td>
+                  <td className="py-2.5 pl-3 text-right font-extrabold text-[#2F7D4F]">
+                    -
+                    {(
+                      data.comparison.naive_gini_daily - data.comparison.equora_gini_daily
+                    ).toFixed(4)}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 pr-3 font-bold text-[#1F4D36]">
+                    7 Günlük Kümülatif Gini (↓ daha adil)
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-[#C2410C]">
+                    {data.comparison.naive_gini_cum7d.toFixed(4)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-extrabold text-[#2F7D4F]">
+                    {data.comparison.equora_gini_cum7d.toFixed(4)}
+                  </td>
+                  <td className="py-2.5 pl-3 text-right font-extrabold text-[#2F7D4F]">
+                    -
+                    {(
+                      data.comparison.naive_gini_cum7d - data.comparison.equora_gini_cum7d
+                    ).toFixed(4)}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 pr-3 font-bold text-[#1F4D36]">
+                    Kapasite Aşan Kurum / Fazla Paket
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-[#C2410C]">
+                    {data.comparison.naive_capacity_violations} kurum (
+                    {formatNumber(data.comparison.naive_capacity_excess_units)} fazla paket)
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-extrabold text-[#2F7D4F]">
+                    {data.comparison.equora_capacity_violations} (0 fazla)
+                  </td>
+                  <td className="py-2.5 pl-3 text-right font-extrabold text-[#2F7D4F]">
+                    %100 önlendi
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 pr-3 font-bold text-[#1F4D36]">
+                    Ortalama Teslimat Mesafesi
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-bold text-[#4A5A50]">
+                    {data.comparison.naive_avg_distance_km.toFixed(2)} km
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-extrabold text-[#1F4D36]">
+                    {data.comparison.equora_avg_distance_km.toFixed(2)} km
+                  </td>
+                  <td className="py-2.5 pl-3 text-right font-bold text-[#4A5A50]">
+                    Dengeli + sert kısıtlı
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-        </aside>
-      </section>
+        </section>
+      )}
     </div>
   );
 };

@@ -1,5 +1,7 @@
 import type {
   BulkApproveResponse,
+  ConfirmDonationResponse,
+  DonationOverviewResponse,
   HealthResponse,
   ManagerActionRequest,
   ManagerActionResponse,
@@ -127,5 +129,48 @@ export const equoraApi = {
 
   getReportsOverview(): Promise<ReportsOverviewResponse> {
     return apiFetch<ReportsOverviewResponse>("/api/reports/overview");
+  },
+
+  getDonationsOverview(params: {
+    storeId?: number | null;
+    orgType?: string | null;
+  }): Promise<DonationOverviewResponse> {
+    const q = new URLSearchParams();
+    if (params.storeId) q.set("store_id", String(params.storeId));
+    if (params.orgType && params.orgType !== "ALL") q.set("org_type", params.orgType);
+    const qs = q.toString();
+    return apiFetch<DonationOverviewResponse>(
+      `/api/donations/overview${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  runDonationMatching(payload?: {
+    w_distance?: number;
+    w_equity?: number;
+    w_urgency?: number;
+    preserve_confirmations?: boolean;
+  }): Promise<DonationOverviewResponse> {
+    return apiFetch<DonationOverviewResponse>("/api/donations/run-matching", {
+      method: "POST",
+      body: JSON.stringify({
+        w_distance: payload?.w_distance ?? 0.45,
+        w_equity: payload?.w_equity ?? 0.35,
+        w_urgency: payload?.w_urgency ?? 0.2,
+        preserve_confirmations: payload?.preserve_confirmations ?? true,
+      }),
+    });
+  },
+
+  confirmDonations(payload: {
+    org_id?: string | null;
+    reset?: boolean;
+  }): Promise<ConfirmDonationResponse> {
+    return apiFetch<ConfirmDonationResponse>("/api/donations/confirm", {
+      method: "POST",
+      body: JSON.stringify({
+        org_id: payload.org_id ?? null,
+        reset: payload.reset ?? false,
+      }),
+    });
   },
 };

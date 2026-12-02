@@ -415,6 +415,7 @@ class EquoraDataRepository:
             "kpis": kpis,
             "categories": all_categories,
             "items": filtered,
+            "donation_preview_summary": self.get_donation_preview_summary(store_id=store_id),
         }
 
     def record_batch_action(self, req: ManagerActionRequest) -> dict[str, Any]:
@@ -802,4 +803,379 @@ class EquoraDataRepository:
             "active_batches": len(risk_rows),
             "smart_reorder_pairs": len(sr_rows),
             "twin_mode": twin_mode,
+        }
+
+    # -------------------------------------------------------------------------
+    # 6) Faz 2B: Coğrafi Yardım Kuruluşu & Gıda Bankası Eşleştirme
+    # -------------------------------------------------------------------------
+    def _load_donation_allocations(self) -> list[dict[str, Any]]:
+        """Aktif bağış eşleştirmelerini PostgreSQL'den (veya Parquet yedeğinden) okur."""
+        if self.data_source == "postgres":
+            try:
+                conn = self._connect()
+                try:
+                    with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                        cur.execute(
+                            """
+                            SELECT
+                                snapshot_date::TEXT AS snapshot_date,
+                                batch_id, store_id, store_name,
+                                product_id, product_name, category,
+                                days_to_expiry, allocated_qty,
+                                estimated_kg::DOUBLE PRECISION AS estimated_kg,
+                                estimated_meals::DOUBLE PRECISION AS estimated_meals,
+                                prevented_co2_kg::DOUBLE PRECISION AS prevented_co2_kg,
+                                requires_cold_chain,
+                                org_id, org_name, org_type, org_district,
+                                distance_km::DOUBLE PRECISION AS distance_km,
+                                eta_minutes, pickup_window,
+                                match_score::DOUBLE PRECISION AS match_score,
+                                match_reason_tr, pickup_code, status,
+                                confirmed_at
+                            FROM donation_allocations
+                            ORDER BY days_to_expiry ASC, allocated_qty DESC;
+                            """
+                        )
+                        rows = cur.fetchall()
+                    if rows:
+                        return [
+                            {
+                                **dict(r),
+                                "confirmed_at": (
+                                    r["confirmed_at"].isoformat() if r["confirmed_at"] else None
+                                ),
+                            }
+                            for r in rows
+                        ]
+                finally:
+                    conn.close()
+            except Exception:
+                pass
+
+        parquet_path = self.root / "data" / "donations" / "allocations.parquet"
+        if not parquet_path.exists():
+            from src.donation_matching.config import DonationMatchingConfig
+            from src.donation_matching.matcher import FairDonationMatcher
+
+            cfg = DonationMatchingConfig(USE_POSTGRES=self.data_source == "postgres")
+            FairDonationMatcher(cfg).run()
+
+        if not parquet_path.exists():
+            return []
+
+        df = pl.read_parquet(parquet_path)
+        return [
+            {
+                **r,
+                "snapshot_date": str(r["snapshot_date"]),
+                "confirmed_at": str(r["confirmed_at"]) if r.get("confirmed_at") else None,
+            }
+            for r in df.iter_rows(named=True)
+        ]
+
+    def get_donation_preview_summary(self, store_id: int | None = None) -> dict[str, Any]:
+        """Ekran 1 sağ koyu yeşil kart için en yüksek hacimli eşleşen kurum özetini döndürür."""
+        allocs = self._load_donation_allocations()
+        if store_id is not None:
+            allocs = [a for a in allocs if int(a["store_id"]) == int(store_id)]
+
+        if not allocs:
+            return {
+                "matched_org_count": 0,
+                "confirmed_org_count": 0,
+                "top_org_name": None,
+                "top_org_district": None,
+                "top_org_distance_km": None,
+                "top_org_pickup_window": None,
+                "total_matched_units": 0,
+            }
+
+        by_org: dict[str, dict[str, Any]] = {}
+        for a in allocs:
+            oid = str(a["org_id"])
+            entry = by_org.setdefault(
+                oid,
+                {
+                    "org_name": str(a["org_name"]),
+                    "district": str(a["org_district"]),
+                    "pickup_window": str(a["pickup_window"]),
+                    "units": 0,
+                    "dists": [],
+                    "confirmed": True,
+                },
+            )
+            entry["units"] += int(a["allocated_qty"])
+            entry["dists"].append(float(a["distance_km"]))
+            if str(a["status"]) != "CONFIRMED":
+                entry["confirmed"] = False
+
+        ranked = sorted(by_org.values(), key=lambda x: (-x["units"], sum(x["dists"]) / len(x["dists"])))
+        top = ranked[0]
+        return {
+            "matched_org_count": len(by_org),
+            "confirmed_org_count": sum(1 for v in by_org.values() if v["confirmed"]),
+            "top_org_name": top["org_name"],
+            "top_org_district": top["district"],
+            "top_org_distance_km": round(sum(top["dists"]) / len(top["dists"]), 2),
+            "top_org_pickup_window": top["pickup_window"],
+            "total_matched_units": sum(int(a["allocated_qty"]) for a in allocs),
+        }
+
+    def get_donations_overview(
+        self,
+        store_id: int | None = None,
+        org_type: str | None = None,
+    ) -> dict[str, Any]:
+        """Faz 2B harita, kurum kartları, teslimat listesi ve Naive vs EQUORA özetini döndürür."""
+        from src.donation_matching.catalog import DonationCatalogManager
+        from src.donation_matching.config import DonationMatchingConfig
+
+        cfg = DonationMatchingConfig(USE_POSTGRES=self.data_source == "postgres")
+        catalog_mgr = DonationCatalogManager(cfg)
+        stores_raw, orgs_raw = catalog_mgr.load_catalog()
+        all_allocs = self._load_donation_allocations()
+        report = self._read_json("reports/phase2b_matching/matching_report.json")
+
+        filtered_allocs = all_allocs
+        if store_id is not None:
+            filtered_allocs = [a for a in filtered_allocs if int(a["store_id"]) == int(store_id)]
+        if org_type and org_type != "ALL":
+            filtered_allocs = [a for a in filtered_allocs if str(a["org_type"]) == org_type]
+
+        # Mağaza özetleri
+        store_units: dict[int, int] = {}
+        store_batches: dict[int, int] = {}
+        for a in filtered_allocs:
+            sid = int(a["store_id"])
+            store_units[sid] = store_units.get(sid, 0) + int(a["allocated_qty"])
+            store_batches[sid] = store_batches.get(sid, 0) + 1
+
+        stores_out = [
+            {
+                "store_id": int(s["store_id"]),
+                "store_name": str(s["store_name"]),
+                "district": str(s["district"]),
+                "lat": float(s["lat"]),
+                "lon": float(s["lon"]),
+                "allocated_units": store_units.get(int(s["store_id"]), 0),
+                "allocated_batches": store_batches.get(int(s["store_id"]), 0),
+            }
+            for s in stores_raw
+        ]
+
+        # Kurum bazlı birleştirme
+        by_org: dict[str, list[dict[str, Any]]] = {}
+        for a in filtered_allocs:
+            by_org.setdefault(str(a["org_id"]), []).append(a)
+
+        orgs_out: list[dict[str, Any]] = []
+        for o in orgs_raw:
+            if org_type and org_type != "ALL" and str(o["org_type"]) != org_type:
+                continue
+            oid = str(o["org_id"])
+            items = by_org.get(oid, [])
+            alloc_u = sum(int(x["allocated_qty"]) for x in items)
+            cap = int(o["daily_capacity_units"])
+            avg_d = round(sum(float(x["distance_km"]) for x in items) / len(items), 2) if items else None
+            avg_eta = int(round(sum(int(x["eta_minutes"]) for x in items) / len(items))) if items else None
+            meals = round(sum(float(x["estimated_meals"]) for x in items), 1)
+            co2 = round(sum(float(x["prevented_co2_kg"]) for x in items), 2)
+            if not items:
+                status = "UNMATCHED"
+            elif all(str(x["status"]) == "CONFIRMED" for x in items):
+                status = "CONFIRMED"
+            else:
+                status = "PROPOSED"
+
+            orgs_out.append(
+                {
+                    "org_id": oid,
+                    "org_name": str(o["org_name"]),
+                    "org_type": str(o["org_type"]),
+                    "district": str(o["district"]),
+                    "lat": float(o["lat"]),
+                    "lon": float(o["lon"]),
+                    "has_cold_chain": bool(o["has_cold_chain"]),
+                    "daily_capacity_units": cap,
+                    "accepted_categories": list(o["accepted_categories"]),
+                    "received_units_7d": int(o["received_units_7d"]),
+                    "pickup_window": str(o["pickup_window"]),
+                    "contact_label": str(o["contact_label"]),
+                    "allocated_units": alloc_u,
+                    "allocated_batches": len(items),
+                    "utilization_pct": round(100.0 * alloc_u / max(cap, 1), 1),
+                    "avg_distance_km": avg_d,
+                    "avg_eta_minutes": avg_eta,
+                    "estimated_meals": meals,
+                    "prevented_co2_kg": co2,
+                    "status": status,
+                    "primary_pickup_code": str(items[0]["pickup_code"]) if items else None,
+                }
+            )
+
+        # Eşleşenler üstte, hacme göre azalan sırala
+        orgs_out.sort(key=lambda x: (-x["allocated_units"], x["org_name"]))
+
+        eq_m = report.get("equora_metrics", {})
+        nv_m = report.get("naive_baseline", {})
+
+        matched_orgs = sum(1 for o in orgs_out if o["allocated_units"] > 0)
+        confirmed_orgs = sum(1 for o in orgs_out if o["status"] == "CONFIRMED")
+        avg_dist_filtered = (
+            round(
+                sum(float(a["distance_km"]) for a in filtered_allocs) / len(filtered_allocs), 2
+            )
+            if filtered_allocs
+            else 0.0
+        )
+
+        kpis = {
+            "matched_batches": len(filtered_allocs),
+            "matched_units": sum(int(a["allocated_qty"]) for a in filtered_allocs),
+            "estimated_meals": round(sum(float(a["estimated_meals"]) for a in filtered_allocs), 1),
+            "avg_distance_km": avg_dist_filtered,
+            "prevented_co2_kg": round(sum(float(a["prevented_co2_kg"]) for a in filtered_allocs), 2),
+            "matched_orgs": matched_orgs,
+            "confirmed_orgs": confirmed_orgs,
+            "gini_equora": float(eq_m.get("gini_daily", 0.0)),
+            "gini_naive": float(nv_m.get("gini_daily", 0.0)),
+            "capacity_violations": int(eq_m.get("capacity_violations", 0)),
+            "cold_chain_violations": int(eq_m.get("cold_chain_violations", 0)),
+        }
+
+        comparison = {
+            "naive_matched_orgs": int(nv_m.get("matched_orgs", 0)),
+            "equora_matched_orgs": int(eq_m.get("matched_orgs", matched_orgs)),
+            "total_orgs": int(eq_m.get("total_orgs", len(orgs_raw))),
+            "naive_gini_daily": float(nv_m.get("gini_daily", 0.0)),
+            "equora_gini_daily": float(eq_m.get("gini_daily", 0.0)),
+            "naive_gini_cum7d": float(nv_m.get("gini_cumulative_7d", 0.0)),
+            "equora_gini_cum7d": float(eq_m.get("gini_cumulative_7d", 0.0)),
+            "naive_capacity_violations": int(nv_m.get("capacity_violations", 0)),
+            "naive_capacity_excess_units": int(nv_m.get("capacity_excess_units", 0)),
+            "equora_capacity_violations": int(eq_m.get("capacity_violations", 0)),
+            "equora_cold_chain_violations": int(eq_m.get("cold_chain_violations", 0)),
+            "equora_distance_violations": int(eq_m.get("distance_violations", 0)),
+            "naive_avg_distance_km": float(nv_m.get("avg_distance_km", 0.0)),
+            "equora_avg_distance_km": float(eq_m.get("avg_distance_km", avg_dist_filtered)),
+        }
+
+        snap_date = (
+            str(filtered_allocs[0]["snapshot_date"])
+            if filtered_allocs
+            else report.get("snapshot_date")
+        )
+        return {
+            "data_source": self.data_source,
+            "snapshot_date": snap_date,
+            "weights": report.get(
+                "weights", {"w_distance": 0.45, "w_equity": 0.35, "w_urgency": 0.20}
+            ),
+            "kpis": kpis,
+            "comparison": comparison,
+            "stores": stores_out,
+            "organizations": orgs_out,
+            "allocations": filtered_allocs,
+        }
+
+    def run_donation_matching(
+        self,
+        w_distance: float = 0.45,
+        w_equity: float = 0.35,
+        w_urgency: float = 0.20,
+        preserve_confirmations: bool = True,
+    ) -> dict[str, Any]:
+        """FairDonationMatcher'ı güncel havuz ve ağırlıklarla yeniden çalıştırır."""
+        from src.donation_matching.config import DonationMatchingConfig
+        from src.donation_matching.matcher import FairDonationMatcher
+
+        cfg = DonationMatchingConfig(USE_POSTGRES=self.data_source == "postgres")
+        FairDonationMatcher(cfg).run(
+            w_distance=w_distance,
+            w_equity=w_equity,
+            w_urgency=w_urgency,
+            preserve_confirmations=preserve_confirmations,
+        )
+        return self.get_donations_overview()
+
+    def confirm_donations(
+        self,
+        org_id: str | None = None,
+        reset: bool = False,
+    ) -> dict[str, Any]:
+        """Tekil kurumun veya tüm eşleşmelerin teslimat durumunu CONFIRMED/PROPOSED kaydeder."""
+        new_status = "PROPOSED" if reset else "CONFIRMED"
+        now_iso = None if reset else datetime.now(timezone.utc).isoformat()
+        affected_batches = 0
+        affected_orgs: set[str] = set()
+
+        # 1) PostgreSQL güncelle
+        if self.data_source == "postgres":
+            try:
+                conn = self._connect()
+                try:
+                    with conn:
+                        with conn.cursor() as cur:
+                            if org_id:
+                                cur.execute(
+                                    """
+                                    UPDATE donation_allocations
+                                    SET status = %s, confirmed_at = %s
+                                    WHERE org_id = %s
+                                    RETURNING org_id;
+                                    """,
+                                    (new_status, now_iso, org_id),
+                                )
+                            else:
+                                cur.execute(
+                                    """
+                                    UPDATE donation_allocations
+                                    SET status = %s, confirmed_at = %s
+                                    RETURNING org_id;
+                                    """,
+                                    (new_status, now_iso),
+                                )
+                            rows = cur.fetchall()
+                            affected_batches = len(rows)
+                            affected_orgs = {str(r[0]) for r in rows}
+                finally:
+                    conn.close()
+            except Exception:
+                self.data_source = "parquet"
+
+        # 2) Yerel Parquet yedeğini de senkronize et
+        parquet_path = self.root / "data" / "donations" / "allocations.parquet"
+        if parquet_path.exists():
+            with self._lock:
+                df = pl.read_parquet(parquet_path)
+                if org_id:
+                    cond = pl.col("org_id") == org_id
+                    if affected_batches == 0:
+                        sub = df.filter(cond)
+                        affected_batches = sub.height
+                        affected_orgs = set(sub["org_id"].unique().to_list())
+                    df = df.with_columns(
+                        pl.when(cond).then(pl.lit(new_status)).otherwise(pl.col("status")).alias("status"),
+                        pl.when(cond)
+                        .then(pl.lit(now_iso, dtype=pl.String))
+                        .otherwise(pl.col("confirmed_at").cast(pl.String))
+                        .alias("confirmed_at"),
+                    )
+                else:
+                    if affected_batches == 0:
+                        affected_batches = df.height
+                        affected_orgs = set(df["org_id"].unique().to_list())
+                    df = df.with_columns(
+                        pl.lit(new_status).alias("status"),
+                        pl.lit(now_iso, dtype=pl.String).alias("confirmed_at"),
+                    )
+                df.write_parquet(parquet_path)
+
+        return {
+            "ok": True,
+            "affected_batches": int(affected_batches),
+            "affected_orgs": sorted(affected_orgs),
+            "status": new_status,
+            "confirmed_at": now_iso,
+            "data_source": self.data_source,
         }

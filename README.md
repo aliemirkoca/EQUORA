@@ -11,7 +11,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-REST_API-2F7D4F?style=for-the-badge&logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React_%2B_TypeScript-Vite_%2B_Tailwind-1F4D36?style=for-the-badge&logo=react&logoColor=8FD3A8)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-equora__db-2F7D4F?style=for-the-badge&logo=postgresql&logoColor=white)
-![Tests](https://img.shields.io/badge/pytest-16%2F16_Passing-2F7D4F?style=for-the-badge&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/pytest-20%2F20_Passing-2F7D4F?style=for-the-badge&logo=pytest&logoColor=white)
 
 <br />
 
@@ -102,6 +102,11 @@ EQUORA, tek bir kara-kutu tahmin modeli yerine birbiriyle konuşan **5 bilimsel 
 - **Nasıl Çalışır?** Ortak Rastgele Sayılar (**CRN**) altında `BASELINE_NO_ACTION`, `EQUORA_PRICING_ONLY` ve `EQUORA_FULL` paralel yarıştırılır. `EQUORA_FULL` fire oranını `%61 → %35.9`'a çektiğinde statik `hurdle_v1` modelinde **Performative Shift** oluşur; `DriftMonitor` bunu haftalık PSI/PR-AUC ile yakalar ve `ClosedLoopRetrainer`, Gün `1..30` yeni rejim verisini (`ağırlık=1.00`) tarihsel eğitimle (`ağırlık=0.30`) harmanlayarak `models/hurdle_v2_adapted/` modelini eğitir.
 - **Kanıtlanan Etki:** 60 günde **-%51.15 fire**, **75.2 ton CO₂e**, **+₺758.431** sosyal-ekonomik artış (`%2.67` stockout, `0` negatif stok); Gün `31..60` Out-of-Time penceresinde Retrain sonrası **Brier -%27.51**, **ECE -%68.38** ve **WAPE -52.65 puan** toparlanma.
 
+### 2.6. Faz 2B — Coğrafi & Adil Yardım Kuruluşu Eşleştirme (`FairDonationMatcher` — MILP)
+- **Ne Sorar?** *"İndirim penceresi sonunda elde kalacak paketleri hangi gıda bankası, aşevi, öğrenci yurdu ve barınaklara nasıl atarsak hem soğuk zincir/mesafe/kapasite kısıtlarını %100 korur hem adil dağıtırız?"*
+- **Nasıl Çalışır?** `scipy.optimize.milp` ile 3 İstanbul şubesi (Kadıköy, Beşiktaş, Üsküdar) ile çevre ilçelerdeki **14 yardım kuruluşu** arasında Haversine mesafesi (`+4°C` soğuk zincir `<= 8 km`, standart `<= 15 km`), günlük kapasite, kategori uyumu, aciliyet (`DTE=0`) ve son 7 günlük alım adaleti (Gini) altında tamsayılı optimizasyon çözer; her atama için `EQ-S...` teslimat kodu üretir.
+- **Kanıtlanan Etki:** **239/239 parti (`2.479` paket, `%100` kapsama)**, **3.685 öğün**, **12.9 ton CO₂e**, `14/14` kuruma adil erişim; Naive "En Yakına Yığ" yaklaşımına göre günlük Gini **`0.8028 → 0.2987`**, 7 günlük Gini **`0.5295 → 0.2390`**, kapasite aşımı `3 kurum / 1.709 fazla paket → 0` ve ortalama `2.28 km` teslimat mesafesi.
+
 ---
 
 ## 3. Sistem Mimarisi — Katman Katman İşleyiş
@@ -112,6 +117,7 @@ flowchart TB
     DP --> ML["Faz 1 & 1.5: EquoraHurdleModel + TreeSHAP"]
     ML --> RL["Faz 2A.2: MaskablePPO Dinamik Fiyatlama (21-dim)"]
     RL --> SR["Faz 2: Perishable Newsvendor Akilli Siparis"]
+    RL --> DM["Faz 2B: FairDonationMatcher MILP (14 Istanbul Kurumu)"]
     ML --> DT["Faz 2: 60G CRN Digital Twin + DriftMonitor"]
     RL --> DT
     SR --> DT
@@ -119,9 +125,10 @@ flowchart TB
     ML --> API["Faz 3A: FastAPI REST API (PG-First + Parquet Fallback)"]
     RL --> API
     SR --> API
+    DM --> API
     DT --> API
     MLOps --> API
-    API --> UI["Faz 3A/3B: React + TypeScript + Recharts B2B Panel"]
+    API --> UI["Faz 3A/3B: React + TypeScript + Recharts + Leaflet Panel"]
 ```
 
 ### Katman Sorumlulukları
@@ -133,9 +140,10 @@ flowchart TB
 | `src/explainability/` | `EquoraShapExplainer`, `DiscountDecisionExplainer` | LightGBM C++ TreeSHAP ve karşı-olgusal Türkçe karar gerekçesi üretimi |
 | `src/rl_pricing/` | `EquoraDiscountEnv`, `MaskablePPO`, `RLPolicyEvaluator` | 21-boyutlu Gymnasium ortamı, monoton maskeli RL eğitimi ve 6'lı politika yarışı |
 | `src/inventory_opt/` | `SmartReorderOptimizer` | RL kurtarma oranlı Perishable Newsvendor sipariş ve ROP optimizasyonu |
+| `src/donation_matching/` | `DonationCatalogManager`, `FairDonationMatcher` | 3 şube × 14 İstanbul kurumu, Haversine + `scipy.optimize.milp` adil eşleştirme |
 | `src/digital_twin/` | `EquoraDigitalTwin`, `DriftMonitor`, `ClosedLoopRetrainer` | 60G CRN kapalı döngü ikiz, haftalık PSI/PR-AUC drift ve adaptif retrain |
-| `src/api/` | `EquoraDataRepository`, `LiveTwinSessionManager`, `main.py` | Saf Polars 12 REST endpoint, kalıcı `manager_action_logs` ve canlı Twin oturumu |
-| `frontend/` | `AppHeader`, 4 Ana Ekran + `DonationPoolPreviewPage` | Sıcak eco-retail tasarım sistemi (`#FBF6EC`, `#1F4D36`), 3 demo rolü ve etkileşimli grafikler |
+| `src/api/` | `EquoraDataRepository`, `LiveTwinSessionManager`, `main.py` | Saf Polars 15 REST endpoint, kalıcı `manager_action_logs` ve `donation_allocations` |
+| `frontend/` | `AppHeader`, `DonationMap`, 5 Canlı Ekran | Sıcak eco-retail tasarım sistemi, 3 demo rolü, Recharts ve Leaflet İstanbul haritası |
 
 > **Dayanıklılık (PostgreSQL-First + Otomatik Parquet Fallback):** Backend öncelikle yerel PostgreSQL `equora_db` veritabanına bağlanır ve yönetici onaylarını `manager_action_logs` tablosuna yazar. PostgreSQL kapalıysa sunucu çökmeden otomatik olarak `data/` altındaki Parquet dosyalarına ve yerel JSON aksiyon günlüğüne geçerek aktif veri kaynağını üst barda şeffafça gösterir.
 
@@ -197,13 +205,14 @@ Tüm bilimsel ablasyonların, istatistiksel anlamlılık testlerinin ve yaşam d
 
 ---
 
-### Demo Rol Modu — `Kurum Önizleme` (Faz 2B Bağış Havuzu)
-Üst bardaki **Rol Değiştirici** (`Yönetim & Jüri` | `Market Yöneticisi` | `Kurum Önizleme`) ile aynı veri tabanına farklı kullanıcı gözlerinden bakılabilir. `Kurum Önizleme` seçildiğinde, mevcut canlı `expected_residual_qty` ve bağış onaylı partiler bir aşevi veya gıda bankası gözünden sunulur.
+### Ekran 5 & Rol Modu — Faz 2B Bağış Havuzu & İstanbul Teslimat Haritası
+Üst bardaki **Rol Değiştirici** (`Yönetim & Jüri` | `Market Yöneticisi` | `Kurum Önizleme`) veya `Bağış & Harita (Faz 2B)` sekmesiyle açılan canlı eşleştirme ekranıdır (`GET /api/donations/overview`, `POST /api/donations/run-matching`, `POST /api/donations/confirm`).
 
-![Rol Modu — Kurum Önizleme ve Faz 2B Bağış Havuzu](docs/screenshots/05_partner_donation_preview.png)
+![Ekran 5 — Faz 2B İstanbul Teslimat Haritası ve Kurum Kartları](docs/screenshots/05_partner_donation_preview.png)
 
-- **%100 Canlı Veri (Sıfır Mock):** `2.472` teslim alınabilir paket, `~3.363` tahmini öğün eşdeğeri (`0,45 kg/öğün`), `1.559` soğuk zincir gerektiren paket ve `3.951,5 kg` önlenecek CO₂e canlı veriden hesaplanır.
-- **Şube Bazlı Havuz & Lojistik Filtreleri:** `Bugün Acil (DTE 0)`, `Yarın Teslim (DTE 1)` ve `Yalnızca Soğuk Zincir (+4°C)` filtreleriyle teslimat planı sadeleştirilir; sağ kartta Faz 2B anonim QR ve adil dağıtım sözleşmesi özetlenir.
+- **Canlı Leaflet + OpenStreetMap Haritası:** 3 EQUORA şubesi (`M1–M3`), 14 İstanbul yardım kuruluşu (`GB`, `AŞ`, `OY`, `BR`) ve kesikli/düz teslimat akış rotaları tek haritada etkileşimli popup'larla gösterilir.
+- **Kurum Bazlı Teslimat Kartları & Onay Kodu:** Her kurumda günlük kapasite doluluk çubuğu, `+4°C Soğuk Zincir` rozeti, atanan ürün listesi ve tek tıkla PostgreSQL'e kaydedilen **`Teslimatı Onayla` → `Onaylandı ✓ · Kod: EQ-...`** akışı yer alır.
+- **Adalet & Kısıt Kanıtı:** `2.479 paket`, `3.685 öğün`, `2.28 km` ortalama mesafe, `0.299` Gini (`Naive 0.803`'e karşı `-0.50` iyileşme) ve `0` kapasite/soğuk zincir ihlali canlı tablo olarak sunulur.
 
 ---
 
@@ -263,6 +272,20 @@ Tüm bilimsel ablasyonların, istatistiksel anlamlılık testlerinin ve yaşam d
 
 </details>
 
+<details>
+<summary><strong>5) Faz 2B — Coğrafi & Adil Bağış Eşleştirme (Naive En Yakına Yığ vs. EQUORA MILP)</strong></summary>
+
+| Metrik (3 İstanbul Şubesi × 14 Kurum, 239 Parti / 2.479 Paket) | En Yakına Yığ (Naive) | EQUORA Adil MILP | İyileşme |
+| :--- | ---: | ---: | ---: |
+| **Eşleşen Yardım Kuruluşu** | 3 / 14 | **14 / 14** | Tam erişim |
+| **Günlük Dağıtım Gini ↓** | 0.8028 | **0.2987** | **-0.5041** |
+| **7 Günlük Kümülatif Gini ↓** | 0.5295 | **0.2390** | **-0.2905** |
+| **Kapasite Aşan Kurum / Fazla Paket ↓** | 3 (1.709 fazla) | **0 (0)** | **-%100 aşım** |
+| **Soğuk Zincir / Mesafe İhlali ↓** | 0 / — | **0 / 0** | Sert kısıt |
+| **Ortalama Mesafe · Öğün · CO₂e** | 0.89 km | **2.28 km · 3.685 öğün · 12.9 t CO₂e** | Dengeli rota |
+
+</details>
+
 ---
 
 ## 6. 3 Adımda Hızlı Başlangıç
@@ -294,8 +317,11 @@ python db/init_db.py
 
 ### Kalite Testleri & MLOps Komutları
 ```powershell
-# 16/16 otomatik kalite testi (API, sızıntı, TreeSHAP aksiyomu, RL maske, Smart Reorder, Digital Twin)
+# 20/20 otomatik kalite testi (API, Faz 2B MILP, sızıntı, TreeSHAP, RL maske, Smart Reorder, Digital Twin)
 python -m pytest tests/ -v
+
+# Faz 2B coğrafi & adil eşleştirme motorunu CLI'dan çalıştırmak için
+python -m src.donation_matching.matcher
 
 # Kapalı döngü Performative Shift yeniden eğitim deneyini çalıştırmak için (~20 sn)
 python -m src.digital_twin.retrain_closed_loop --days 60 --split-day 30
@@ -329,13 +355,14 @@ EQUORA/
 - **Faz 2A.2 RL Yarışı & Stres Testleri:** [reports/phase2a_rl_eval/summary.md](reports/phase2a_rl_eval/summary.md) · [rl_evaluation_report.json](reports/phase2a_rl_eval/rl_evaluation_report.json)
 - **Faz 2 Akıllı Sipariş (Newsvendor):** [reports/phase2_smart_reorder/summary.md](reports/phase2_smart_reorder/summary.md) · [smart_reorder_report.json](reports/phase2_smart_reorder/smart_reorder_report.json)
 - **Faz 2 60G Digital Twin & Drift + Faz 3B Retrain:** [reports/phase2_digital_twin/summary.md](reports/phase2_digital_twin/summary.md) · [retrain_summary.md](reports/phase2_digital_twin/retrain_summary.md) · [retrain_report.json](reports/phase2_digital_twin/retrain_report.json)
+- **Faz 2B Coğrafi & Adil Bağış Eşleştirme:** [reports/phase2b_matching/summary.md](reports/phase2b_matching/summary.md) · [matching_report.json](reports/phase2b_matching/matching_report.json)
 
 ---
 
-## 8. Sıradaki Büyük Final — Faz 2B Yol Haritası
+## 8. Gelecek Geliştirme Vizyonu
 
-Faz 1, 2A.2, Smart Reorder, Digital Twin ve Faz 3A/3B ile B2B ticari kurtarma + MLOps döngüsü tamamlanmıştır. Canlı `expected_residual_qty` bağış havuzu hazır sözleşme olarak beklemektedir; sıradaki **Faz 2B** katmanı üç sosyal etki bileşenini ekleyecektir:
+Faz 1, 1.5, 2A.2, 2B, Smart Reorder, Digital Twin ve Faz 3A/3B ile uçtan uca EQUORA çekirdeği tamamlanmıştır. Sonraki üretim adımları:
 
-1. **Adil İhtiyaç Sahibi / Kurum Eşleştirme (Gini Kısıtlı Optimizasyon):** Aşevleri, gıda bankaları ve öğrenci yurtları arasında ihtiyaç skoru, kapasite ve adalet kısıtıyla (Gini katsayısı) otomatik dağıtım.
-2. **Soğuk Zincir & Mesafe Optimizasyonu:** `+4°C` frigorifik taşıma gerektiren Et/Süt/Şarküteri partilerinin en yakın ve uygun donanımlı kurumlara öncelikli atanması.
-3. **KVKK Uyumlu Anonim QR Teslimat Protokolü:** Kişisel kimlik ifşası olmadan şifreli tek kullanımlık QR kodla mağaza teslimatı ve kurumsal ESG bağış makbuzu üretimi.
+1. **Sürücü & Kurum Mobil Uygulaması:** `EQ-...` teslimat kodlarının mağaza kapısında QR tarayıcıyla anlık doğrulanması ve canlı araç takibi.
+2. **Çok Mağazalı Rota Optimizasyonu (VRP):** Tek bir frigorifik aracın aynı akşam birden fazla şubeden paket toplayıp birden fazla kuruma bırakması.
+3. **Otomatik ESG & Vergi İndirimi Raporlaması:** Onaylı `donation_allocations` kayıtlarından kurumsal gıda bağışı belgesi ve karbon sertifikası PDF üretimi.

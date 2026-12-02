@@ -387,4 +387,23 @@ Fiyatlama ve sipariş kararlarının birbirini beslediği kapalı döngü etkisi
 
 * **Backend (`src/api/`):** Saf Polars tabanlı FastAPI katmanı; PostgreSQL-First (`equora_db`) çalışır, veritabanı erişilemezse otomatik yerel Parquet + `data/ui/manager_action_logs.json` moduna düşer. Yöneticilerin tekil/toplu indirim, özel oran override ve bağışa ayırma kararları kalıcı olarak `manager_action_logs` tablosunda saklanır.
 * **Frontend (`frontend/`):** React + TypeScript + Tailwind + Recharts ile 4 ana ekran + `Kurum Önizleme` görünümü ve 3 rollü demo değiştirici (`Yönetim & Jüri`, `Market Yöneticisi`, `Kurum Önizleme`).
-* **Faz 2B Entegrasyon Sözleşmesi (`expected_residual_qty`):** Faz 2A.2 dinamik fiyatlama sonrasında satılamadan kalması beklenen her partinin `expected_residual_qty` çıktısı ve yöneticilerin `SEND_TO_DONATION` kararları doğrudan canlı bağış havuzunu besler; Faz 2B'de Gini kısıtlı adil kurum eşleştirme, `+4°C` soğuk zincir rota kısıtı ve anonim QR teslimat protokolü bu sözleşmenin üzerine eklenecektir.
+* **Faz 2B Entegrasyon Sözleşmesi (`expected_residual_qty`):** Faz 2A.2 dinamik fiyatlama sonrasında satılamadan kalması beklenen her partinin `expected_residual_qty` çıktısı ve yöneticilerin `SEND_TO_DONATION` kararları doğrudan canlı bağış havuzunu besler.
+
+---
+
+## 13. Faz 2B — Coğrafi & Adil Yardım Kuruluşu Eşleştirme (MILP Formülasyonu)
+
+İndirim sonrası elde kalacak artık stoğun (veya yöneticilerce doğrudan bağışa ayrılan partilerin) **3 İstanbul şubesinden** (Kadıköy, Beşiktaş, Üsküdar) çevre ilçelerdeki **14 yardım kuruluşuna** (5 Gıda Bankası, 4 Aşevi, 3 Öğrenci Yurdu, 2 Barınak) atanması, `scipy.optimize.milp` ile kısıtlı bir tamsayılı doğrusal programlama problemi olarak çözülmüştür (`src/donation_matching/matcher.py`):
+
+* **Uygunluk Skoru ($S_{i,j}$):**
+  $$
+  S_{i,j} = w_d \cdot e^{-d_{i,j}/4.0} + w_e \cdot \left(1 - \frac{R^{(7)}_j}{\max_k R^{(7)}_k + 1}\right) + w_u \cdot \text{UrgencyFit}_{i,j}
+  $$
+  Burada $d_{i,j}$ iki WGS84 noktası arasındaki Haversine mesafesi (`km`), $R^{(7)}_j$ kurumun son 7 gündeki birikimli alımı, $\text{UrgencyFit}_{i,j}$ ise $\text{DTE}=0$ acil partilerin aynı gün sıcak tüketim yapan aşevi/barınaklarla uyum katsayısıdır.
+* **Sert Operasyonel Kısıtlar:**
+  1. **Bölünmezlik:** $\sum_j y_{i,j} \le 1$, $y_{i,j} \in \{0, 1\}$.
+  2. **Soğuk Zincir:** Et, Süt, Şarküteri ve Hazır Gıda partileri yalnızca `+4°C` soğuk zincirine sahip kurumlara atanabilir.
+  3. **Mesafe Tavanı:** Soğuk zincir partileri için $d_{i,j} \le 8\text{ km}$, diğerleri için $d_{i,j} \le 15\text{ km}$.
+  4. **Günlük Kapasite:** $\sum_i q_i \cdot y_{i,j} \le \text{Cap}_j$ (0 aşım garantisi).
+* **Doğrulanmış Sonuç (Naive En Yakına Yığ vs. EQUORA MILP):** 239/239 parti (`2.479` paket, `%100` kapsama, `3.685` öğün, `12.9 ton CO₂e`) `14/14` kuruma ortalama `2.28 km` mesafeyle atanmış; Naive yaklaşımdaki `3` kurumluk (`1.709` fazla paket) kapasite aşımı `0`'a indirilmiş, günlük dağıtım Gini katsayısı `0.8028 → 0.2987` ve 7 günlük kümülatif Gini `0.5295 → 0.2390` seviyesine iyileştirilmiştir. Onaylanan teslimatlar deterministik `EQ-S{store}-{org}-{hash4}` koduyla PostgreSQL `donation_allocations` tablosunda saklanır.
+

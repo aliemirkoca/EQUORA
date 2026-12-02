@@ -28,11 +28,15 @@ from src.api.repository import EquoraDataRepository
 from src.api.schemas import (
     BulkApproveRequest,
     BulkApproveResponse,
+    ConfirmDonationRequest,
+    ConfirmDonationResponse,
+    DonationOverviewResponse,
     HealthResponse,
     ManagerActionRequest,
     ManagerActionResponse,
     ReportsOverviewResponse,
     RiskRecommendationsResponse,
+    RunMatchingRequest,
     SmartReorderApproveRequest,
     SmartReorderApproveResponse,
     SmartReorderResponse,
@@ -67,6 +71,7 @@ app.add_middleware(
 repo = EquoraDataRepository()
 twin_manager = LiveTwinSessionManager(repo)
 _retrain_lock = threading.Lock()
+_donation_lock = threading.Lock()
 
 
 @app.get("/api/health", response_model=HealthResponse, tags=["System"])
@@ -209,3 +214,43 @@ def post_twin_retrain(req: TwinRetrainRequest) -> dict:
 )
 def get_reports_overview() -> dict:
     return repo.get_scientific_reports()
+
+
+# -----------------------------------------------------------------------------
+# Faz 2B: Coğrafi Yardım Kuruluşu & Gıda Bankası Eşleştirme
+# -----------------------------------------------------------------------------
+@app.get(
+    "/api/donations/overview",
+    response_model=DonationOverviewResponse,
+    tags=["Faz 2B — Bağış & Kurum Eşleştirme"],
+)
+def get_donations_overview(
+    store_id: int | None = Query(default=None, ge=1, le=10),
+    org_type: str | None = Query(default=None),
+) -> dict:
+    return repo.get_donations_overview(store_id=store_id, org_type=org_type)
+
+
+@app.post(
+    "/api/donations/run-matching",
+    response_model=DonationOverviewResponse,
+    tags=["Faz 2B — Bağış & Kurum Eşleştirme"],
+)
+def post_run_donation_matching(req: RunMatchingRequest) -> dict:
+    with _donation_lock:
+        return repo.run_donation_matching(
+            w_distance=req.w_distance,
+            w_equity=req.w_equity,
+            w_urgency=req.w_urgency,
+            preserve_confirmations=req.preserve_confirmations,
+        )
+
+
+@app.post(
+    "/api/donations/confirm",
+    response_model=ConfirmDonationResponse,
+    tags=["Faz 2B — Bağış & Kurum Eşleştirme"],
+)
+def post_confirm_donations(req: ConfirmDonationRequest) -> dict:
+    with _donation_lock:
+        return repo.confirm_donations(org_id=req.org_id, reset=req.reset)

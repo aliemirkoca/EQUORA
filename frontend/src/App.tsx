@@ -67,7 +67,10 @@ export const App: React.FC = () => {
 
         <main className="pb-10">
           {activePage === "risk" && (
-            <RiskAndPricingPage selectedStoreId={selectedStoreId} />
+            <RiskAndPricingPage
+              selectedStoreId={selectedStoreId}
+              onOpenDonations={() => setActivePage("donation_preview")}
+            />
           )}
           {activePage === "reorder" && (
             <SmartReorderPage selectedStoreId={selectedStoreId} />

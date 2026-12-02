@@ -100,12 +100,23 @@ export interface RiskDashboardKpis {
   approved_count: number;
 }
 
+export interface DonationPreviewSummary {
+  matched_org_count: number;
+  confirmed_org_count: number;
+  top_org_name: string | null;
+  top_org_district: string | null;
+  top_org_distance_km: number | null;
+  top_org_pickup_window: string | null;
+  total_matched_units: number;
+}
+
 export interface RiskRecommendationsResponse {
   data_source: DataSource;
   snapshot_date: string | null;
   kpis: RiskDashboardKpis;
   categories: string[];
   items: RiskRecommendationItem[];
+  donation_preview_summary?: DonationPreviewSummary | null;
 }
 
 export interface ManagerActionRequest {
@@ -346,4 +357,120 @@ export interface ReportsOverviewResponse {
   phase2a_rl_eval: Record<string, any>;
   smart_reorder_report: Record<string, any>;
   digital_twin_report: Record<string, any>;
+}
+
+// ---------------------------------------------------------------------------
+// Faz 2B: Coğrafi Yardım Kuruluşu & Gıda Bankası Eşleştirme
+// ---------------------------------------------------------------------------
+export interface StoreLocationInfo {
+  store_id: number;
+  store_name: string;
+  district: string;
+  lat: number;
+  lon: number;
+  allocated_units: number;
+  allocated_batches: number;
+}
+
+export interface AidOrganizationInfo {
+  org_id: string;
+  org_name: string;
+  org_type: "FOOD_BANK" | "SOUP_KITCHEN" | "DORM_CANTEEN" | "SHELTER" | string;
+  district: string;
+  lat: number;
+  lon: number;
+  has_cold_chain: boolean;
+  daily_capacity_units: number;
+  accepted_categories: string[];
+  received_units_7d: number;
+  pickup_window: string;
+  contact_label: string;
+  allocated_units: number;
+  allocated_batches: number;
+  utilization_pct: number;
+  avg_distance_km: number | null;
+  avg_eta_minutes: number | null;
+  estimated_meals: number;
+  prevented_co2_kg: number;
+  status: "UNMATCHED" | "PROPOSED" | "CONFIRMED";
+  primary_pickup_code: string | null;
+}
+
+export interface DonationAllocationItem {
+  snapshot_date: string;
+  batch_id: string;
+  store_id: number;
+  store_name: string;
+  product_id: number;
+  product_name: string;
+  category: string;
+  days_to_expiry: number;
+  allocated_qty: number;
+  estimated_kg: number;
+  estimated_meals: number;
+  prevented_co2_kg: number;
+  requires_cold_chain: boolean;
+  org_id: string;
+  org_name: string;
+  org_type: string;
+  org_district: string;
+  distance_km: number;
+  eta_minutes: number;
+  pickup_window: string;
+  match_score: number;
+  match_reason_tr: string;
+  pickup_code: string;
+  status: "PROPOSED" | "CONFIRMED";
+  confirmed_at: string | null;
+}
+
+export interface DonationComparisonMetrics {
+  naive_matched_orgs: number;
+  equora_matched_orgs: number;
+  total_orgs: number;
+  naive_gini_daily: number;
+  equora_gini_daily: number;
+  naive_gini_cum7d: number;
+  equora_gini_cum7d: number;
+  naive_capacity_violations: number;
+  naive_capacity_excess_units: number;
+  equora_capacity_violations: number;
+  equora_cold_chain_violations: number;
+  equora_distance_violations: number;
+  naive_avg_distance_km: number;
+  equora_avg_distance_km: number;
+}
+
+export interface DonationKpis {
+  matched_batches: number;
+  matched_units: number;
+  estimated_meals: number;
+  avg_distance_km: number;
+  prevented_co2_kg: number;
+  matched_orgs: number;
+  confirmed_orgs: number;
+  gini_equora: number;
+  gini_naive: number;
+  capacity_violations: number;
+  cold_chain_violations: number;
+}
+
+export interface DonationOverviewResponse {
+  data_source: DataSource;
+  snapshot_date: string | null;
+  weights: Record<string, number>;
+  kpis: DonationKpis;
+  comparison: DonationComparisonMetrics;
+  stores: StoreLocationInfo[];
+  organizations: AidOrganizationInfo[];
+  allocations: DonationAllocationItem[];
+}
+
+export interface ConfirmDonationResponse {
+  ok: boolean;
+  affected_batches: number;
+  affected_orgs: string[];
+  status: "PROPOSED" | "CONFIRMED";
+  confirmed_at: string | null;
+  data_source: DataSource;
 }

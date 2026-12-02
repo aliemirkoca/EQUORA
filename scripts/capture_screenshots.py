@@ -146,7 +146,7 @@ def main() -> None:
         # Google Font ve verilerin tamamen yerleşmesini bekle
         time.sleep(2.5)
         driver.execute_script("window.scrollTo(0, 0);")
-        _cdp_screenshot(driver, OUT_DIR / "01_risk_pricing.png", clip_height=1120)
+        _cdp_screenshot(driver, OUT_DIR / "01_risk_pricing.png", clip_height=1340)
 
         # 2) Ekran 1b — Açık TreeSHAP + Counterfactual XAI Çekmecesi
         # RL İndirim Önerili filtresine geçip ilk yüksek riskli ürünün Neden? (AI) butonunu aç
@@ -199,7 +199,7 @@ def main() -> None:
         time.sleep(2.2)
         _cdp_screenshot(driver, OUT_DIR / "04_reports_esg.png", full_page=True)
 
-        # 6) Rol Modu — Kurum Önizleme (Faz 2B Bağış Havuzu)
+        # 6) Faz 2B — Canlı İstanbul Haritası & Kurum Eşleştirme
         driver.execute_script("window.scrollTo(0, 0);")
         role_select_el = WebDriverWait(driver, 15).until(
             EC.presence_of_element_located(
@@ -209,12 +209,13 @@ def main() -> None:
         Select(role_select_el).select_by_value("partner_preview")
         WebDriverWait(driver, 20).until(
             EC.presence_of_element_located(
-                (By.XPATH, "//*[contains(text(), 'Faz 2B Entegrasyon Noktası')]")
+                (By.XPATH, "//*[contains(text(), 'Kurum Bazlı Teslimat Kartları')]")
             )
         )
-        time.sleep(2.0)
+        # Leaflet harita tile'larının tamamen yüklenmesini bekle
+        time.sleep(3.5)
         _cdp_screenshot(
-            driver, OUT_DIR / "05_partner_donation_preview.png", clip_height=1380
+            driver, OUT_DIR / "05_partner_donation_preview.png", clip_height=1680
         )
 
     finally:
