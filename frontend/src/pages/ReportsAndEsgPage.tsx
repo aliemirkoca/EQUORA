@@ -11,6 +11,7 @@ import {
 } from "recharts";
 import { Award, Car, CheckCircle2, Leaf, ShieldCheck, Trees } from "lucide-react";
 import { equoraApi } from "../api/client";
+import { CarbonCertificatesSection } from "../components/CarbonCertificatesSection";
 import type { ReportsOverviewResponse } from "../types/equora";
 import {
   formatFeatureNameTr,
@@ -22,7 +23,17 @@ import {
 
 type RlTab = "base" | "dte0" | "cannibal";
 
-export const ReportsAndEsgPage: React.FC = () => {
+interface ReportsAndEsgPageProps {
+  selectedStoreId?: number | null;
+  onOpenDonations?: () => void;
+  onOpenVerifyPage?: (certNo: string) => void;
+}
+
+export const ReportsAndEsgPage: React.FC<ReportsAndEsgPageProps> = ({
+  selectedStoreId = null,
+  onOpenDonations,
+  onOpenVerifyPage,
+}) => {
   const [data, setData] = useState<ReportsOverviewResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -561,6 +572,13 @@ export const ReportsAndEsgPage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* Bölüm 4: Faz 3D dMRV Karbon Tasarruf Sertifikaları & Denetim Merkezi */}
+      <CarbonCertificatesSection
+        selectedStoreId={selectedStoreId}
+        onOpenDonations={onOpenDonations}
+        onOpenVerifyPage={onOpenVerifyPage}
+      />
     </div>
   );
 };

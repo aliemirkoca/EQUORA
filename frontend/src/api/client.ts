@@ -1,10 +1,18 @@
 import type {
   BulkApproveResponse,
+  CarbonCertificateDetail,
+  CarbonCertificateListResponse,
+  CertificateVerifyResponse,
   ConfirmDonationResponse,
+  CustomerCatalogResponse,
   DonationOverviewResponse,
+  EligibleCarbonSummaryResponse,
   HealthResponse,
   ManagerActionRequest,
   ManagerActionResponse,
+  QrLookupResponse,
+  QrReservationItem,
+  QrReservationListResponse,
   ReportsOverviewResponse,
   RiskRecommendationsResponse,
   SmartReorderResponse,
@@ -172,5 +180,130 @@ export const equoraApi = {
         reset: payload.reset ?? false,
       }),
     });
+  },
+
+  // -------------------------------------------------------------------------
+  // Faz 3C: Müşteri Kurtarma Kataloğu & İki Taraflı Anonim QR Sistemi
+  // -------------------------------------------------------------------------
+  getCustomerCatalog(params?: {
+    storeId?: number | null;
+    category?: string | null;
+  }): Promise<CustomerCatalogResponse> {
+    const q = new URLSearchParams();
+    if (params?.storeId) q.set("store_id", String(params.storeId));
+    if (params?.category && params.category !== "ALL") q.set("category", params.category);
+    const qs = q.toString();
+    return apiFetch<CustomerCatalogResponse>(
+      `/api/customer/catalog${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  createReservation(payload: {
+    reservation_type: "SURPRISE_BUNDLE" | "SINGLE_ITEM";
+    item_ref_id: string;
+    quantity?: number;
+  }): Promise<QrReservationItem> {
+    return apiFetch<QrReservationItem>("/api/customer/reservations", {
+      method: "POST",
+      body: JSON.stringify({
+        reservation_type: payload.reservation_type,
+        item_ref_id: payload.item_ref_id,
+        quantity: payload.quantity ?? 1,
+      }),
+    });
+  },
+
+  getCustomerReservations(params?: {
+    storeId?: number | null;
+    status?: string | null;
+  }): Promise<QrReservationListResponse> {
+    const q = new URLSearchParams();
+    if (params?.storeId) q.set("store_id", String(params.storeId));
+    if (params?.status && params.status !== "ALL") q.set("status", params.status);
+    const qs = q.toString();
+    return apiFetch<QrReservationListResponse>(
+      `/api/customer/reservations${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  cancelReservation(qrCode: string): Promise<QrReservationItem> {
+    return apiFetch<QrReservationItem>(
+      `/api/customer/reservations/${encodeURIComponent(qrCode)}/cancel`,
+      { method: "POST" }
+    );
+  },
+
+  lookupQr(qrCode: string): Promise<QrLookupResponse> {
+    return apiFetch<QrLookupResponse>("/api/qr/lookup", {
+      method: "POST",
+      body: JSON.stringify({ qr_code: qrCode }),
+    });
+  },
+
+  redeemQr(qrCode: string): Promise<QrLookupResponse> {
+    return apiFetch<QrLookupResponse>("/api/qr/redeem", {
+      method: "POST",
+      body: JSON.stringify({ qr_code: qrCode }),
+    });
+  },
+
+  // -------------------------------------------------------------------------
+  // Faz 3D: dMRV Karbon Tasarruf Sertifikası & Kriptografik Doğrulama
+  // -------------------------------------------------------------------------
+  getEligibleCarbonSummary(params?: {
+    storeId?: number | null;
+    vcmPriceEurTon?: number;
+  }): Promise<EligibleCarbonSummaryResponse> {
+    const q = new URLSearchParams();
+    if (params?.storeId) q.set("store_id", String(params.storeId));
+    if (params?.vcmPriceEurTon) q.set("vcm_price_eur_ton", String(params.vcmPriceEurTon));
+    const qs = q.toString();
+    return apiFetch<EligibleCarbonSummaryResponse>(
+      `/api/certificates/eligible${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  issueCarbonCertificate(payload: {
+    store_id?: number | null;
+    include_donations?: boolean;
+    include_customer_qr?: boolean;
+    vcm_price_eur_ton?: number;
+  }): Promise<CarbonCertificateDetail> {
+    return apiFetch<CarbonCertificateDetail>("/api/certificates/issue", {
+      method: "POST",
+      body: JSON.stringify({
+        store_id: payload.store_id ?? null,
+        include_donations: payload.include_donations ?? true,
+        include_customer_qr: payload.include_customer_qr ?? true,
+        vcm_price_eur_ton: payload.vcm_price_eur_ton ?? 20.0,
+      }),
+    });
+  },
+
+  listCarbonCertificates(params?: {
+    storeId?: number | null;
+  }): Promise<CarbonCertificateListResponse> {
+    const q = new URLSearchParams();
+    if (params?.storeId) q.set("store_id", String(params.storeId));
+    const qs = q.toString();
+    return apiFetch<CarbonCertificateListResponse>(
+      `/api/certificates${qs ? `?${qs}` : ""}`
+    );
+  },
+
+  getCarbonCertificateDetail(certNo: string): Promise<CarbonCertificateDetail> {
+    return apiFetch<CarbonCertificateDetail>(
+      `/api/certificates/${encodeURIComponent(certNo)}`
+    );
+  },
+
+  verifyCarbonCertificate(certNo: string): Promise<CertificateVerifyResponse> {
+    return apiFetch<CertificateVerifyResponse>(
+      `/api/certificates/verify/${encodeURIComponent(certNo)}`
+    );
+  },
+
+  getCertificateExportUrl(certNo: string, format: "json" | "csv"): string {
+    return `/api/certificates/${encodeURIComponent(certNo)}/export?format=${format}`;
   },
 };

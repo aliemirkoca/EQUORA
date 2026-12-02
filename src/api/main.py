@@ -23,17 +23,31 @@ import threading
 
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 
+from src.api.carbon_certificate_service import CarbonCertificateService
+from src.api.qr_service import CustomerQrService
 from src.api.repository import EquoraDataRepository
 from src.api.schemas import (
     BulkApproveRequest,
     BulkApproveResponse,
+    CarbonCertificateDetail,
+    CarbonCertificateListResponse,
+    CertificateVerifyResponse,
     ConfirmDonationRequest,
     ConfirmDonationResponse,
+    CreateReservationRequest,
+    CustomerCatalogResponse,
     DonationOverviewResponse,
+    EligibleCarbonSummaryResponse,
     HealthResponse,
+    IssueCertificateRequest,
     ManagerActionRequest,
     ManagerActionResponse,
+    QrCodeRequest,
+    QrLookupResponse,
+    QrReservationItem,
+    QrReservationListResponse,
     ReportsOverviewResponse,
     RiskRecommendationsResponse,
     RunMatchingRequest,
@@ -70,8 +84,12 @@ app.add_middleware(
 
 repo = EquoraDataRepository()
 twin_manager = LiveTwinSessionManager(repo)
+qr_service = CustomerQrService(repo)
+cert_service = CarbonCertificateService(repo, qr_service)
 _retrain_lock = threading.Lock()
 _donation_lock = threading.Lock()
+_qr_lock = threading.Lock()
+_cert_lock = threading.Lock()
 
 
 @app.get("/api/health", response_model=HealthResponse, tags=["System"])
@@ -254,3 +272,159 @@ def post_run_donation_matching(req: RunMatchingRequest) -> dict:
 def post_confirm_donations(req: ConfirmDonationRequest) -> dict:
     with _donation_lock:
         return repo.confirm_donations(org_id=req.org_id, reset=req.reset)
+
+
+# -----------------------------------------------------------------------------
+# Faz 3C: Müşteri Kurtarma Kataloğu & İki Taraflı Anonim QR Sistemi
+# -----------------------------------------------------------------------------
+@app.get(
+    "/api/customer/catalog",
+    response_model=CustomerCatalogResponse,
+    tags=["Faz 3C — Müşteri & QR"],
+)
+def get_customer_catalog(
+    store_id: int | None = Query(default=None, ge=1, le=10),
+    category: str | None = Query(default=None),
+) -> dict:
+    return qr_service.get_customer_catalog(store_id=store_id, category=category)
+
+
+@app.post(
+    "/api/customer/reservations",
+    response_model=QrReservationItem,
+    tags=["Faz 3C — Müşteri & QR"],
+)
+def post_create_reservation(req: CreateReservationRequest) -> dict:
+    with _qr_lock:
+        return qr_service.create_reservation(req)
+
+
+@app.get(
+    "/api/customer/reservations",
+    response_model=QrReservationListResponse,
+    tags=["Faz 3C — Müşteri & QR"],
+)
+def get_customer_reservations(
+    store_id: int | None = Query(default=None, ge=1, le=10),
+    status: str | None = Query(default=None),
+) -> dict:
+    return qr_service.list_reservations(store_id=store_id, status=status)
+
+
+@app.post(
+    "/api/customer/reservations/{qr_code}/cancel",
+    response_model=QrReservationItem,
+    tags=["Faz 3C — Müşteri & QR"],
+)
+def post_cancel_reservation(qr_code: str) -> dict:
+    with _qr_lock:
+        return qr_service.cancel_reservation(qr_code)
+
+
+@app.post(
+    "/api/qr/lookup",
+    response_model=QrLookupResponse,
+    tags=["Faz 3C — Kasiyer QR Doğrulama"],
+)
+def post_qr_lookup(req: QrCodeRequest) -> dict:
+    return qr_service.lookup_qr(req.qr_code)
+
+
+@app.post(
+    "/api/qr/redeem",
+    response_model=QrLookupResponse,
+    tags=["Faz 3C — Kasiyer QR Doğrulama"],
+)
+def post_qr_redeem(req: QrCodeRequest) -> dict:
+    with _qr_lock:
+        return qr_service.redeem_qr(req.qr_code)
+
+
+# -----------------------------------------------------------------------------
+# Faz 3D: dMRV Karbon Tasarruf Sertifikası & Kriptografik Doğrulama
+# -----------------------------------------------------------------------------
+@app.get(
+    "/api/certificates/eligible",
+    response_model=EligibleCarbonSummaryResponse,
+    tags=["Faz 3D — dMRV Karbon Sertifikası"],
+)
+def get_eligible_carbon_summary(
+    store_id: int | None = Query(default=None, ge=1, le=10),
+    vcm_price_eur_ton: float = Query(default=20.0, ge=1.0, le=500.0),
+) -> dict:
+    return cert_service.get_eligible_summary(
+        store_id=store_id,
+        vcm_price_eur_ton=vcm_price_eur_ton,
+    )
+
+
+@app.post(
+    "/api/certificates/issue",
+    response_model=CarbonCertificateDetail,
+    tags=["Faz 3D — dMRV Karbon Sertifikası"],
+)
+def post_issue_certificate(req: IssueCertificateRequest) -> dict:
+    with _cert_lock:
+        return cert_service.issue_certificate(
+            store_id=req.store_id,
+            include_donations=req.include_donations,
+            include_customer_qr=req.include_customer_qr,
+            vcm_price_eur_ton=req.vcm_price_eur_ton,
+        )
+
+
+@app.get(
+    "/api/certificates/verify/{cert_no}",
+    response_model=CertificateVerifyResponse,
+    tags=["Faz 3D — dMRV Karbon Sertifikası"],
+)
+def get_verify_certificate(cert_no: str) -> dict:
+    return cert_service.verify_certificate(cert_no)
+
+
+@app.get(
+    "/api/certificates/{cert_no}/export",
+    tags=["Faz 3D — dMRV Karbon Sertifikası"],
+)
+def get_export_certificate(
+    cert_no: str,
+    format: str = Query(default="json", pattern="^(json|csv)$"),
+) -> Response:
+    safe_no = cert_no.strip().upper()
+    if format == "csv":
+        content = cert_service.export_audit_csv(safe_no)
+        return Response(
+            content=content.encode("utf-8"),
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{safe_no}_dmrv_audit.csv"'
+            },
+        )
+    content = cert_service.export_audit_json(safe_no)
+    return Response(
+        content=content.encode("utf-8"),
+        media_type="application/json; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_no}_dmrv_audit.json"'
+        },
+    )
+
+
+@app.get(
+    "/api/certificates/{cert_no}",
+    response_model=CarbonCertificateDetail,
+    tags=["Faz 3D — dMRV Karbon Sertifikası"],
+)
+def get_certificate_detail(cert_no: str) -> dict:
+    return cert_service.get_certificate_detail(cert_no)
+
+
+@app.get(
+    "/api/certificates",
+    response_model=CarbonCertificateListResponse,
+    tags=["Faz 3D — dMRV Karbon Sertifikası"],
+)
+def get_certificates_list(
+    store_id: int | None = Query(default=None, ge=1, le=10),
+) -> dict:
+    return cert_service.list_certificates(store_id=store_id)

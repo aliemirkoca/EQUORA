@@ -415,3 +415,254 @@ class ConfirmDonationResponse(BaseModel):
     status: Literal["PROPOSED", "CONFIRMED"]
     confirmed_at: str | None = None
     data_source: Literal["postgres", "parquet"]
+
+
+# -----------------------------------------------------------------------------
+# Faz 3C: Müşteri Kurtarma Kataloğu & İki Taraflı Anonim QR Sistemi
+# -----------------------------------------------------------------------------
+class SurpriseBundleItem(BaseModel):
+    bundle_id: str
+    theme_key: str
+    store_id: int
+    store_label: str
+    district: str
+    title: str
+    description_tr: str
+    categories: list[str]
+    items_summary: list[str]
+    original_price_tl: float
+    discounted_price_tl: float
+    discount_pct: int
+    savings_tl: float
+    co2_saved_kg: float
+    total_boxes: int
+    available_boxes: int
+    pickup_window: str
+    badge: str
+    requires_cold_chain: bool
+    is_free: bool = False
+
+
+class SingleDiscountItem(BaseModel):
+    batch_id: str
+    store_id: int
+    store_label: str
+    district: str
+    product_id: int
+    product_name: str
+    category: str
+    days_to_expiry: int
+    expiry_date: str
+    original_price_tl: float
+    discounted_price_tl: float
+    discount_pct: int
+    savings_tl: float
+    unit_co2_kg: float
+    available_qty: int
+    pickup_window: str
+    requires_cold_chain: bool
+
+
+class CustomerCatalogSummary(BaseModel):
+    active_bundle_types: int
+    available_surprise_boxes: int
+    available_free_boxes: int = 0
+    discounted_single_products: int
+    available_single_units: int
+    preventable_co2_kg: float
+    matched_aid_orgs: int
+    active_reservations: int
+
+
+class CustomerCatalogResponse(BaseModel):
+    data_source: Literal["postgres", "parquet"]
+    snapshot_date: str | None
+    categories: list[str]
+    summary: CustomerCatalogSummary
+    bundles: list[SurpriseBundleItem]
+    single_items: list[SingleDiscountItem]
+
+
+class CreateReservationRequest(BaseModel):
+    reservation_type: Literal["SURPRISE_BUNDLE", "SINGLE_ITEM"]
+    item_ref_id: str = Field(..., min_length=1, max_length=96)
+    quantity: int = Field(default=1, ge=1, le=5)
+
+
+class QrReservationItem(BaseModel):
+    reservation_id: int
+    qr_code: str
+    reservation_type: Literal["SURPRISE_BUNDLE", "SINGLE_ITEM"]
+    store_id: int
+    store_label: str
+    item_ref_id: str
+    title: str
+    items_summary: list[str]
+    quantity: int
+    original_total_tl: float
+    discounted_total_tl: float
+    savings_tl: float
+    co2_saved_kg: float
+    pickup_window: str
+    status: Literal["RESERVED", "PICKED_UP", "CANCELLED"]
+    created_at: str
+    redeemed_at: str | None = None
+
+
+class QrReservationListResponse(BaseModel):
+    data_source: Literal["postgres", "parquet"]
+    total_count: int
+    active_count: int
+    picked_up_count: int
+    total_savings_tl: float
+    total_co2_saved_kg: float
+    items: list[QrReservationItem]
+
+
+class QrCodeRequest(BaseModel):
+    qr_code: str = Field(..., min_length=3, max_length=64)
+
+
+class QrLookupResponse(BaseModel):
+    found: bool = True
+    kvkk_anonymous: bool = True
+    source_type: Literal["CUSTOMER_PACKAGE", "INSTITUTION_DONATION"]
+    qr_code: str
+    store_id: int
+    store_label: str
+    title: str
+    items_summary: list[str]
+    quantity: int
+    payable_tl: float
+    savings_tl: float
+    co2_saved_kg: float
+    pickup_window: str
+    status: str
+    is_redeemable: bool
+    message_tr: str
+    redeemed_at: str | None = None
+
+
+# -----------------------------------------------------------------------------
+# Faz 3D: dMRV Karbon Tasarruf Sertifikası & Kriptografik Doğrulama
+# -----------------------------------------------------------------------------
+class CertificateCategoryBreakdown(BaseModel):
+    category: str
+    items_count: int
+    units: int
+    food_kg: float
+    gross_co2_kg: float
+    transport_co2_kg: float
+    net_co2_kg: float
+
+
+class CertificateRecipientSummary(BaseModel):
+    recipient_label: str
+    recipient_type: str
+    district: str
+    units: int
+    food_kg: float
+    net_co2_kg: float
+    delivery_codes: list[str]
+
+
+class CarbonCertificateItemRecord(BaseModel):
+    cert_item_id: int
+    cert_no: str
+    source_type: Literal["INSTITUTION_DONATION", "CUSTOMER_QR"]
+    source_ref_id: str
+    store_id: int
+    category: str
+    item_label: str
+    recipient_label: str
+    quantity: int
+    food_kg: float
+    gross_co2_kg: float
+    transport_co2_kg: float
+    net_co2_kg: float
+    delivery_code: str
+    delivered_at: str
+
+
+class CarbonCertificateSummary(BaseModel):
+    certificate_id: int
+    cert_no: str
+    store_id: int | None = None
+    issuer_org_label: str
+    period_start: str
+    period_end: str
+    included_donations_cnt: int
+    included_qr_pickups_cnt: int
+    total_units_rescued: int
+    total_food_kg: float
+    total_meals_rescued: float
+    gross_avoided_co2_kg: float
+    transport_emissions_kg: float
+    net_avoided_co2_kg: float
+    net_avoided_co2_tons: float
+    vcm_ref_price_eur_ton: float
+    estimated_vcm_value_eur: float
+    estimated_vcm_value_tl: float
+    equivalent_car_km: float
+    equivalent_tree_years: float
+    category_breakdown: list[CertificateCategoryBreakdown]
+    recipient_orgs: list[CertificateRecipientSummary]
+    methodology_version: str
+    legal_disclaimer_tr: str
+    sha256_hash: str
+    status: str
+    issued_at: str
+
+
+class CarbonCertificateDetail(CarbonCertificateSummary):
+    items: list[CarbonCertificateItemRecord]
+
+
+class EligibleCarbonSummaryResponse(BaseModel):
+    data_source: Literal["postgres", "parquet"]
+    store_id: int | None = None
+    issuer_org_label: str
+    eligible_items_count: int
+    eligible_donations_cnt: int
+    eligible_qr_pickups_cnt: int
+    unconfirmed_proposed_donations_cnt: int
+    already_certified_count: int
+    total_units_rescued: int
+    total_food_kg: float
+    total_meals_rescued: float
+    gross_avoided_co2_kg: float
+    transport_emissions_kg: float
+    net_avoided_co2_kg: float
+    net_avoided_co2_tons: float
+    vcm_ref_price_eur_ton: float
+    estimated_vcm_value_eur: float
+    estimated_vcm_value_tl: float
+    equivalent_car_km: float
+    equivalent_tree_years: float
+    methodology_version: str
+
+
+class IssueCertificateRequest(BaseModel):
+    store_id: int | None = Field(default=None, ge=1, le=10)
+    include_donations: bool = True
+    include_customer_qr: bool = True
+    vcm_price_eur_ton: float = Field(default=20.0, ge=1.0, le=500.0)
+
+
+class CarbonCertificateListResponse(BaseModel):
+    data_source: Literal["postgres", "parquet"]
+    total_count: int
+    total_net_co2_tons: float
+    total_vcm_value_eur: float
+    items: list[CarbonCertificateSummary]
+
+
+class CertificateVerifyResponse(BaseModel):
+    found: bool = True
+    integrity_verified: bool
+    recomputed_sha256: str
+    stored_sha256: str
+    verified_at: str
+    locked_items_count: int
+    verification_message_tr: str
+    certificate: CarbonCertificateDetail

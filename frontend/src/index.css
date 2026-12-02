@@ -108,3 +108,56 @@ body {
   box-shadow: 0 8px 24px rgba(31, 77, 54, 0.08) !important;
   font-family: "Nunito", sans-serif !important;
 }
+
+/* Faz 3D: A4 Resmi Karbon Sertifikası Yazdırma / PDF Kuralları */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .eq-printable-certificate,
+  .eq-printable-certificate * {
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .eq-printable-certificate .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  .eq-cert-modal-backdrop {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .eq-cert-modal-shell {
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .eq-printable-certificate {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 12px !important;
+    page-break-inside: avoid !important;
+  }
+}

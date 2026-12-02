@@ -4,12 +4,14 @@ import {
   BarChart3,
   Database,
   HeartHandshake,
+  Home,
   PackageCheck,
+  QrCode,
   Sparkles,
   Store,
   UserCheck,
 } from "lucide-react";
-import type { DataSource, DemoRole, PageKey, StoreInfo } from "../types/equora";
+import type { AppRoute, DataSource, DemoRole, PageKey, StoreInfo } from "../types/equora";
 import { formatDateTr } from "../utils/formatters";
 import { EquoraLogo } from "./EquoraLogo";
 
@@ -23,6 +25,8 @@ interface AppHeaderProps {
   onSelectStore: (storeId: number | null) => void;
   snapshotDate: string | null;
   dataSource: DataSource;
+  onOpenQrModal?: () => void;
+  onNavigateRoute?: (route: AppRoute) => void;
 }
 
 const ALL_NAV_ITEMS: {
@@ -73,6 +77,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onSelectStore,
   snapshotDate,
   dataSource,
+  onOpenQrModal,
+  onNavigateRoute,
 }) => {
   const visibleNav = ALL_NAV_ITEMS.filter((item) => item.roles.includes(role));
 
@@ -155,6 +161,29 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 ))}
               </select>
             </div>
+
+            {/* Kasiyer QR Doğrula + Anasayfa Butonları */}
+            {onOpenQrModal && (
+              <button
+                type="button"
+                onClick={onOpenQrModal}
+                className="eq-btn-orange inline-flex items-center gap-1.5 px-3.5 !min-h-[40px] text-[13px]"
+              >
+                <QrCode className="w-4 h-4" />
+                <span>QR Doğrula</span>
+              </button>
+            )}
+            {onNavigateRoute && (
+              <button
+                type="button"
+                onClick={() => onNavigateRoute("/")}
+                className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-[12px] bg-white/10 hover:bg-white/20 border border-white/15 text-[#FBF6EC] text-[12px] font-bold transition-colors"
+                title="EQUORA Anasayfa"
+              >
+                <Home className="w-4 h-4 text-[#8FD3A8]" />
+                <span>Anasayfa</span>
+              </button>
+            )}
 
             {/* Tarih & Veri Kaynağı Rozeti */}
             <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-full px-3.5 py-1.5 text-[12px] font-bold text-[#CFE3D6]">

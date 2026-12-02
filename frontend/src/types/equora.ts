@@ -1,4 +1,5 @@
 export type DataSource = "postgres" | "parquet";
+export type AppRoute = "/" | "/musteri" | "/market" | "/dogrula";
 export type DemoRole = "executive" | "manager" | "partner_preview";
 export type PageKey = "risk" | "reorder" | "twin" | "reports" | "donation_preview";
 
@@ -473,4 +474,238 @@ export interface ConfirmDonationResponse {
   status: "PROPOSED" | "CONFIRMED";
   confirmed_at: string | null;
   data_source: DataSource;
+}
+
+// ---------------------------------------------------------------------------
+// Faz 3C: Müşteri Kurtarma Kataloğu & İki Taraflı Anonim QR Sistemi
+// ---------------------------------------------------------------------------
+export interface SurpriseBundleItem {
+  bundle_id: string;
+  theme_key: string;
+  store_id: number;
+  store_label: string;
+  district: string;
+  title: string;
+  description_tr: string;
+  categories: string[];
+  items_summary: string[];
+  original_price_tl: number;
+  discounted_price_tl: number;
+  discount_pct: number;
+  savings_tl: number;
+  co2_saved_kg: number;
+  total_boxes: number;
+  available_boxes: number;
+  pickup_window: string;
+  badge: string;
+  requires_cold_chain: boolean;
+  is_free?: boolean;
+}
+
+export interface SingleDiscountItem {
+  batch_id: string;
+  store_id: number;
+  store_label: string;
+  district: string;
+  product_id: number;
+  product_name: string;
+  category: string;
+  days_to_expiry: number;
+  expiry_date: string;
+  original_price_tl: number;
+  discounted_price_tl: number;
+  discount_pct: number;
+  savings_tl: number;
+  unit_co2_kg: number;
+  available_qty: number;
+  pickup_window: string;
+  requires_cold_chain: boolean;
+}
+
+export interface CustomerCatalogSummary {
+  active_bundle_types: number;
+  available_surprise_boxes: number;
+  available_free_boxes?: number;
+  discounted_single_products: number;
+  available_single_units: number;
+  preventable_co2_kg: number;
+  matched_aid_orgs: number;
+  active_reservations: number;
+}
+
+export interface CustomerCatalogResponse {
+  data_source: DataSource;
+  snapshot_date: string | null;
+  categories: string[];
+  summary: CustomerCatalogSummary;
+  bundles: SurpriseBundleItem[];
+  single_items: SingleDiscountItem[];
+}
+
+export interface QrReservationItem {
+  reservation_id: number;
+  qr_code: string;
+  reservation_type: "SURPRISE_BUNDLE" | "SINGLE_ITEM";
+  store_id: number;
+  store_label: string;
+  item_ref_id: string;
+  title: string;
+  items_summary: string[];
+  quantity: number;
+  original_total_tl: number;
+  discounted_total_tl: number;
+  savings_tl: number;
+  co2_saved_kg: number;
+  pickup_window: string;
+  status: "RESERVED" | "PICKED_UP" | "CANCELLED";
+  created_at: string;
+  redeemed_at: string | null;
+}
+
+export interface QrReservationListResponse {
+  data_source: DataSource;
+  total_count: number;
+  active_count: number;
+  picked_up_count: number;
+  total_savings_tl: number;
+  total_co2_saved_kg: number;
+  items: QrReservationItem[];
+}
+
+export interface QrLookupResponse {
+  found: boolean;
+  kvkk_anonymous: boolean;
+  source_type: "CUSTOMER_PACKAGE" | "INSTITUTION_DONATION";
+  qr_code: string;
+  store_id: number;
+  store_label: string;
+  title: string;
+  items_summary: string[];
+  quantity: number;
+  payable_tl: number;
+  savings_tl: number;
+  co2_saved_kg: number;
+  pickup_window: string;
+  status: string;
+  is_redeemable: boolean;
+  message_tr: string;
+  redeemed_at: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Faz 3D: dMRV Karbon Tasarruf Sertifikası & Kriptografik Doğrulama
+// ---------------------------------------------------------------------------
+export interface CertificateCategoryBreakdown {
+  category: string;
+  items_count: number;
+  units: number;
+  food_kg: number;
+  gross_co2_kg: number;
+  transport_co2_kg: number;
+  net_co2_kg: number;
+}
+
+export interface CertificateRecipientSummary {
+  recipient_label: string;
+  recipient_type: string;
+  district: string;
+  units: number;
+  food_kg: number;
+  net_co2_kg: number;
+  delivery_codes: string[];
+}
+
+export interface CarbonCertificateItemRecord {
+  cert_item_id: number;
+  cert_no: string;
+  source_type: "INSTITUTION_DONATION" | "CUSTOMER_QR";
+  source_ref_id: string;
+  store_id: number;
+  category: string;
+  item_label: string;
+  recipient_label: string;
+  quantity: number;
+  food_kg: number;
+  gross_co2_kg: number;
+  transport_co2_kg: number;
+  net_co2_kg: number;
+  delivery_code: string;
+  delivered_at: string;
+}
+
+export interface CarbonCertificateSummary {
+  certificate_id: number;
+  cert_no: string;
+  store_id: number | null;
+  issuer_org_label: string;
+  period_start: string;
+  period_end: string;
+  included_donations_cnt: number;
+  included_qr_pickups_cnt: number;
+  total_units_rescued: number;
+  total_food_kg: number;
+  total_meals_rescued: number;
+  gross_avoided_co2_kg: number;
+  transport_emissions_kg: number;
+  net_avoided_co2_kg: number;
+  net_avoided_co2_tons: number;
+  vcm_ref_price_eur_ton: number;
+  estimated_vcm_value_eur: number;
+  estimated_vcm_value_tl: number;
+  equivalent_car_km: number;
+  equivalent_tree_years: number;
+  category_breakdown: CertificateCategoryBreakdown[];
+  recipient_orgs: CertificateRecipientSummary[];
+  methodology_version: string;
+  legal_disclaimer_tr: string;
+  sha256_hash: string;
+  status: string;
+  issued_at: string;
+}
+
+export interface CarbonCertificateDetail extends CarbonCertificateSummary {
+  items: CarbonCertificateItemRecord[];
+}
+
+export interface EligibleCarbonSummaryResponse {
+  data_source: DataSource;
+  store_id: number | null;
+  issuer_org_label: string;
+  eligible_items_count: number;
+  eligible_donations_cnt: number;
+  eligible_qr_pickups_cnt: number;
+  unconfirmed_proposed_donations_cnt: number;
+  already_certified_count: number;
+  total_units_rescued: number;
+  total_food_kg: number;
+  total_meals_rescued: number;
+  gross_avoided_co2_kg: number;
+  transport_emissions_kg: number;
+  net_avoided_co2_kg: number;
+  net_avoided_co2_tons: number;
+  vcm_ref_price_eur_ton: number;
+  estimated_vcm_value_eur: number;
+  estimated_vcm_value_tl: number;
+  equivalent_car_km: number;
+  equivalent_tree_years: number;
+  methodology_version: string;
+}
+
+export interface CarbonCertificateListResponse {
+  data_source: DataSource;
+  total_count: number;
+  total_net_co2_tons: number;
+  total_vcm_value_eur: number;
+  items: CarbonCertificateSummary[];
+}
+
+export interface CertificateVerifyResponse {
+  found: boolean;
+  integrity_verified: boolean;
+  recomputed_sha256: string;
+  stored_sha256: string;
+  verified_at: string;
+  locked_items_count: number;
+  verification_message_tr: string;
+  certificate: CarbonCertificateDetail;
 }

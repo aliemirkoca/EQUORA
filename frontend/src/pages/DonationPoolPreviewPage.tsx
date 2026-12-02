@@ -12,6 +12,7 @@ import {
   Truck,
 } from "lucide-react";
 import { equoraApi } from "../api/client";
+import { CarbonCertificatesSection } from "../components/CarbonCertificatesSection";
 import { DonationMap } from "../components/DonationMap";
 import { KpiCard } from "../components/KpiCard";
 import type {
@@ -23,6 +24,7 @@ import { formatNumber } from "../utils/formatters";
 
 interface DonationPoolPreviewPageProps {
   selectedStoreId: number | null;
+  onOpenVerifyPage?: (certNo: string) => void;
 }
 
 const ORG_TYPE_LABELS: Record<string, { label: string; chipClass: string }> = {
@@ -46,6 +48,7 @@ const ORG_TYPE_LABELS: Record<string, { label: string; chipClass: string }> = {
 
 export const DonationPoolPreviewPage: React.FC<DonationPoolPreviewPageProps> = ({
   selectedStoreId,
+  onOpenVerifyPage,
 }) => {
   const [data, setData] = useState<DonationOverviewResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -56,6 +59,7 @@ export const DonationPoolPreviewPage: React.FC<DonationPoolPreviewPageProps> = (
   const [expandedOrgId, setExpandedOrgId] = useState<string | null>(null);
   const [runningMatch, setRunningMatch] = useState<boolean>(false);
   const [confirmingTarget, setConfirmingTarget] = useState<string | null>(null);
+  const [certRefreshTick, setCertRefreshTick] = useState<number>(0);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -132,6 +136,7 @@ export const DonationPoolPreviewPage: React.FC<DonationPoolPreviewPageProps> = (
         reset,
       });
       await loadOverview();
+      setCertRefreshTick((t) => t + 1);
       if (reset) {
         showToast(
           org
@@ -629,6 +634,13 @@ export const DonationPoolPreviewPage: React.FC<DonationPoolPreviewPageProps> = (
           </div>
         </section>
       )}
+
+      {/* Faz 3D: dMRV Karbon Tasarruf Sertifikaları & Denetim Merkezi */}
+      <CarbonCertificatesSection
+        selectedStoreId={selectedStoreId}
+        refreshTrigger={certRefreshTick}
+        onOpenVerifyPage={onOpenVerifyPage}
+      />
     </div>
   );
 };

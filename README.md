@@ -11,7 +11,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-REST_API-2F7D4F?style=for-the-badge&logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React_%2B_TypeScript-Vite_%2B_Tailwind-1F4D36?style=for-the-badge&logo=react&logoColor=8FD3A8)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-equora__db-2F7D4F?style=for-the-badge&logo=postgresql&logoColor=white)
-![Tests](https://img.shields.io/badge/pytest-20%2F20_Passing-2F7D4F?style=for-the-badge&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/pytest-28%2F28_Passing-2F7D4F?style=for-the-badge&logo=pytest&logoColor=white)
 
 <br />
 
@@ -21,7 +21,7 @@
 **[Ekran Ekran Tur](#4-ekran-ekran-uygulama-turu)** ·
 **[Deney Sonuçları](#5-doğrulanmış-deney-sonuçları-jüri-özeti)** ·
 **[Hızlı Başlangıç](#6-3-adımda-hızlı-başlangıç)** ·
-**[Faz 2B Vizyonu](#8-sıradaki-büyük-final--faz-2b-yol-haritası)**
+**[Gelecek Vizyonu](#8-gelecek-geliştirme-vizyonu)**
 
 </div>
 
@@ -34,7 +34,7 @@
 | **-%51.15** | **75.2 ton CO₂e** | **%97.56** | **-%68.38 ECE** |
 | `30.403 → 14.853 adet` (`EQUORA_FULL`) | `+₺758.431` sosyal-ekonomik katkı | Hurdle `PR-AUC 0.9061` · `0` sızıntı | Brier `-%27.51` · WAPE `-52.65 puan` |
 
-> **EQUORA** (*Equity & Resource Allocation*), bozulabilir perakende gıda tedarik zincirinde **son tüketim tarihi (SKT)** yaklaşan ürünleri çöpe gitmeden 48–96 saat önce yakalayan, **pekiştirmeli öğrenme (RL)** ile dinamik fiyatlayarak kârını kurtaran, **Perishable Newsvendor** ile fazla siparişi kaynağında önleyen ve indirim sonrası elde kalacak artık stoğu sosyal yardım havuzuna yönlendiren uçtan uca bir **B2B Market AI + MLOps** platformudur.
+> **EQUORA** (*Equity & Resource Allocation*), bozulabilir perakende gıda tedarik zincirinde **son tüketim tarihi (SKT)** yaklaşan ürünleri çöpe gitmeden 48–96 saat önce yakalayan, **pekiştirmeli öğrenme (RL)** ile dinamik fiyatlayarak kârını kurtaran, **Perishable Newsvendor** ile fazla siparişi kaynağında önleyen, artık stoğu **MILP adil eşleştirme** ile sosyal yardım kuruluşlarına yönlendiren ve **üç yüzeyli canlı web platformu** (`/` Anasayfa Vitrini, `/musteri` Anonim QR Kurtarma Uygulaması, `/market` B2B Market + Kasiyer QR Doğrulama) ile uçtan uca birleştiren bir **B2B + B2C Market AI & MLOps** platformudur.
 
 ---
 
@@ -128,7 +128,13 @@ flowchart TB
     DM --> API
     DT --> API
     MLOps --> API
-    API --> UI["Faz 3A/3B: React + TypeScript + Recharts + Leaflet Panel"]
+    API --> QR["Faz 3C: CustomerQrService (KVKK Anonim QR + Stok Senkronu)"]
+    API --> CERT["Faz 3D: CarbonCertificateService (dMRV + SHA-256 + Cifte Sayim Kilidi)"]
+    API --> UI_M["/market: B2B Market Paneli + Kasiyer QR + A4 Sertifika"]
+    QR --> UI_C["/ ve /musteri: Anasayfa Vitrini + Anonim SVG QR + Ucretsiz Kutu"]
+    QR --> UI_M
+    CERT --> UI_M
+    CERT --> UI_V["/dogrula/EQ-CO2-...: Herkese Acik SHA-256 Dogrulama + JSON/CSV"]
 ```
 
 ### Katman Sorumlulukları
@@ -142,8 +148,8 @@ flowchart TB
 | `src/inventory_opt/` | `SmartReorderOptimizer` | RL kurtarma oranlı Perishable Newsvendor sipariş ve ROP optimizasyonu |
 | `src/donation_matching/` | `DonationCatalogManager`, `FairDonationMatcher` | 3 şube × 14 İstanbul kurumu, Haversine + `scipy.optimize.milp` adil eşleştirme |
 | `src/digital_twin/` | `EquoraDigitalTwin`, `DriftMonitor`, `ClosedLoopRetrainer` | 60G CRN kapalı döngü ikiz, haftalık PSI/PR-AUC drift ve adaptif retrain |
-| `src/api/` | `EquoraDataRepository`, `LiveTwinSessionManager`, `main.py` | Saf Polars 15 REST endpoint, kalıcı `manager_action_logs` ve `donation_allocations` |
-| `frontend/` | `AppHeader`, `DonationMap`, 5 Canlı Ekran | Sıcak eco-retail tasarım sistemi, 3 demo rolü, Recharts ve Leaflet İstanbul haritası |
+| `src/api/` | `EquoraDataRepository`, `CustomerQrService`, `CarbonCertificateService`, `main.py` | Saf Polars 27 REST endpoint, `manager_action_logs`, `donation_allocations`, `qr_reservations`, `carbon_certificates` |
+| `frontend/` | `LandingHomePage`, `CustomerPortalPage`, `CashierQrModal`, `CarbonCertificateModal`, `CertificateVerifyPage` | 4 yüzeyli web uygulaması (`/`, `/musteri`, `/market`, `/dogrula`), A4 PDF sertifika, `qrcode.react`, Recharts ve Leaflet haritası |
 
 > **Dayanıklılık (PostgreSQL-First + Otomatik Parquet Fallback):** Backend öncelikle yerel PostgreSQL `equora_db` veritabanına bağlanır ve yönetici onaylarını `manager_action_logs` tablosuna yazar. PostgreSQL kapalıysa sunucu çökmeden otomatik olarak `data/` altındaki Parquet dosyalarına ve yerel JSON aksiyon günlüğüne geçerek aktif veri kaynağını üst barda şeffafça gösterir.
 
@@ -151,8 +157,29 @@ flowchart TB
 
 ## 4. Ekran Ekran Uygulama Turu
 
-### Ekran 1 — Risk Tahmini & RL Dinamik İndirim Masası
-Mağaza yöneticisinin sabah açtığı ana karar ekranıdır. `GET /api/dashboard/risk-recommendations` üzerinden 276 aktif partiyi risk olasılığına göre sıralar; her satırda Faz 1 risk çubuğu, Faz 2A.2 `MaskablePPO` indirim rozeti ve sağ koyu yeşil kartta **Faz 2B Bağış Havuzu** canlı özetini sunar.
+### Anasayfa Vitrini (`/`) — Canlı Etki ve İki Taraflı Portal Kapısı
+Kullanıcının karşılaştığı ana giriş ekranı (`LandingHomePage`), canlı PostgreSQL/RL çıktılarıyla anlık kurtarılabilir **96 sürpriz paketi**, **62 RL indirimli ürünü**, **12.967 kg önlenen CO₂e**'yi ve **14 yardım kurumunu** tek vitrinde sunar; ziyaretçiyi **`Müşteri & QR Uygulaması (/musteri)`** veya **`Market & Yönetim Paneli (/market)`** yüzeyine yönlendirir.
+
+![EQUORA Anasayfa ve Canlı Sürpriz Kurtarma Paketleri](docs/screenshots/00_landing_home.png)
+
+- **Canlı Şube Sürpriz Paketleri:** Kadıköy, Beşiktaş ve Üsküdar şubelerinden RL motorunun indirim önerdiği gerçek partilerden otomatik derlenen sürpriz kurtarma paketleri gerçek stok ve tasarruf oranıyla sergilenir.
+- **Sıfır Mock Veri:** Hero sayaçları ve önizleme kartları doğrudan `GET /api/customer/catalog` ve `GET /api/donations/overview` üzerinden beslenir.
+
+---
+
+### Müşteri & Anonim QR Uygulaması (`/musteri`) — Gerçek SVG QR Biletleri
+B2C kurtarma ekranı (`CustomerPortalPage`), müşterilerin şube seçip **Sürpriz Paketler** veya **Tekil RL İndirimli Ürünler** arasından 1 tıkla rezervasyon oluşturmasını ve **gerçek taranabilir SVG QR kod (`qrcode.react`)** almasını sağlar (`GET /api/customer/catalog`, `POST /api/customer/reservations`).
+
+![Müşteri Uygulaması ve Gerçek SVG QR Kurtarma Bileti](docs/screenshots/06_customer_qr_portal.png)
+
+- **KVKK Uyumlu Anonim Tasarım:** Sistem ad, soyad, telefon veya e-posta talep etmez; yalnızca anonim bilet kodu (`EQ-RES-S1-...`), teslim alma penceresi (`Bugün 18:00–21:00`) ve kurtarılan CO₂e tutulur.
+- **Anlık Stok Senkronu & İptal İadesi:** Rezervasyon anında kalan stok canlı düşer; müşteri biletini iptal ederse (`POST /api/customer/reservations/{qr_code}/cancel`) stok anında havuza iade edilir.
+- **Kasiyer QR Doğrulama Köprüsü (`/market`):** Üst bardaki turuncu **`QR Doğrula`** butonu hem müşteri **`EQ-RES-...`** kodlarını hem de Faz 2B yardım kurumu **`EQ-S...`** teslimat kodlarını (`POST /api/qr/lookup`, `POST /api/qr/redeem`) doğrular ve ikinci taramada `409 Conflict` ile mükerrer kullanımı engeller.
+
+---
+
+### Ekran 1 — Risk Tahmini & RL Dinamik İndirim Masası (`/market`)
+Mağaza yöneticisinin sabah açtığı ana B2B karar ekranıdır. `GET /api/dashboard/risk-recommendations` üzerinden 276 aktif partiyi risk olasılığına göre sıralar; üst barda **`QR Doğrula`** kasiyer tarayıcısı ve **`Anasayfa`** dönüşünü, her satırda Faz 1 risk çubuğu + Faz 2A.2 `MaskablePPO` indirim rozetini ve sağ koyu yeşil kartta **Faz 2B Bağış Havuzu** canlı özetini sunar.
 
 ![Ekran 1 — Risk Tahmini ve RL Dinamik İndirim Masası](docs/screenshots/01_risk_pricing.png)
 
@@ -312,12 +339,15 @@ python db/init_db.py
 ```powershell
 .\start_equora.ps1 -OpenBrowser
 ```
-- **Web Paneli:** `http://localhost:5173`
+- **Anasayfa Vitrini:** `http://localhost:5173/`
+- **Müşteri & Anonim QR Uygulaması (İndirimli + Ücretsiz ₺0 Dayanışma Kutusu):** `http://localhost:5173/musteri`
+- **B2B Market & Yönetim Paneli (Kasiyer QR + dMRV Sertifika):** `http://localhost:5173/market`
+- **Herkese Açık dMRV Sertifika Doğrulama (SHA-256):** `http://localhost:5173/dogrula`
 - **FastAPI OpenAPI (`/docs`):** `http://127.0.0.1:8000/docs`
 
 ### Kalite Testleri & MLOps Komutları
 ```powershell
-# 20/20 otomatik kalite testi (API, Faz 2B MILP, sızıntı, TreeSHAP, RL maske, Smart Reorder, Digital Twin)
+# 28/28 otomatik kalite testi (API, Faz 2B MILP, Faz 3C Müşteri & Kasiyer QR, Faz 3D dMRV Sertifika, sızıntı, TreeSHAP, RL maske, Twin)
 python -m pytest tests/ -v
 
 # Faz 2B coğrafi & adil eşleştirme motorunu CLI'dan çalıştırmak için
@@ -335,22 +365,22 @@ python -m src.digital_twin.retrain_closed_loop --days 60 --split-day 30
 EQUORA/
 ├── docs/
 │   ├── assets/equora-banner.svg        # Özel marka kapak görseli
-│   └── screenshots/                    # 6 adet gerçek canlı uygulama ekran görüntüsü
+│   └── screenshots/                    # 8 adet gerçek canlı uygulama ekran görüntüsü (Anasayfa, Müşteri QR, 5 B2B Ekran)
 ├── db/                                 # PostgreSQL şeması (schema.sql) ve init_db.py
-├── data/                               # İşlenmiş Parquet ara çıktıları (ml, rl, inventory, digital_twin)
+├── data/                               # İşlenmiş Parquet ara çıktıları (ml, rl, inventory, digital_twin, ui)
 ├── models/                             # hurdle_v1/, hurdle_v2_adapted/, rl_pricing_v1/
 ├── reports/                            # Tüm fazların doğrulanmış JSON & Markdown raporları
-├── src/                                # data_pipeline, ml_pipeline, explainability, rl_pricing, inventory_opt, digital_twin, api
-├── frontend/                           # React + Vite + TypeScript + Tailwind + Recharts B2B Paneli
-├── scripts/capture_screenshots.py      # Tekrar üretilebilir ekran görüntüsü yakalama aracı
-├── tests/                              # test_api.py, test_ml_pipeline.py, test_rl_and_twin.py
+├── src/                                # data_pipeline, ml_pipeline, explainability, rl_pricing, inventory_opt, donation_matching, digital_twin, api
+├── frontend/                           # React + Vite + TypeScript + Tailwind + Recharts + Leaflet + qrcode.react (4 yüzey + A4 PDF dMRV)
+├── scripts/capture_screenshots.py      # Tekrar üretilebilir 8-ekran görüntüsü yakalama aracı
+├── tests/                              # test_api.py, test_carbon_certificates.py, test_customer_qr.py, test_donation_matching.py, test_ml_pipeline.py, test_rl_and_twin.py
 ├── start_equora.ps1                    # Windows PowerShell tek komut başlatıcı
-├── EQUORA_mimari.md                    # Matematiksel & sistem mimarisi teknik dokümantasyonu (Bölüm 1–12)
+├── EQUORA_mimari.md                    # Matematiksel & sistem mimarisi teknik dokümantasyonu (Bölüm 1–14)
 └── README.md                           # Proje vitrini (bu dosya)
 ```
 
 ### Doğrulanmış Raporlara Doğrudan Bağlantılar
-- **Teknik Mimari (Bölüm 1–12):** [EQUORA_mimari.md](EQUORA_mimari.md)
+- **Teknik Mimari (Bölüm 1–14):** [EQUORA_mimari.md](EQUORA_mimari.md)
 - **Faz 1 & 1.5 ML + Tweedie + ESG Raporu:** [reports/phase1_eval/summary.md](reports/phase1_eval/summary.md) · [evaluation_report.json](reports/phase1_eval/evaluation_report.json) · [shap_global_summary.json](reports/phase1_eval/shap_global_summary.json)
 - **Faz 2A.2 RL Yarışı & Stres Testleri:** [reports/phase2a_rl_eval/summary.md](reports/phase2a_rl_eval/summary.md) · [rl_evaluation_report.json](reports/phase2a_rl_eval/rl_evaluation_report.json)
 - **Faz 2 Akıllı Sipariş (Newsvendor):** [reports/phase2_smart_reorder/summary.md](reports/phase2_smart_reorder/summary.md) · [smart_reorder_report.json](reports/phase2_smart_reorder/smart_reorder_report.json)
@@ -361,8 +391,8 @@ EQUORA/
 
 ## 8. Gelecek Geliştirme Vizyonu
 
-Faz 1, 1.5, 2A.2, 2B, Smart Reorder, Digital Twin ve Faz 3A/3B ile uçtan uca EQUORA çekirdeği tamamlanmıştır. Sonraki üretim adımları:
+Faz 1, 1.5, 2A.2, 2B, Smart Reorder, Digital Twin ve Faz 3A/3B/3C/3D (Anasayfa, Anonim Müşteri QR & Ücretsiz Dayanışma Kutuları, Kasiyer Doğrulama ve dMRV Karbon Sertifikası) ile uçtan uca EQUORA çekirdeği tamamlanmıştır. Sonraki üretim adımları:
 
-1. **Sürücü & Kurum Mobil Uygulaması:** `EQ-...` teslimat kodlarının mağaza kapısında QR tarayıcıyla anlık doğrulanması ve canlı araç takibi.
-2. **Çok Mağazalı Rota Optimizasyonu (VRP):** Tek bir frigorifik aracın aynı akşam birden fazla şubeden paket toplayıp birden fazla kuruma bırakması.
-3. **Otomatik ESG & Vergi İndirimi Raporlaması:** Onaylı `donation_allocations` kayıtlarından kurumsal gıda bağışı belgesi ve karbon sertifikası PDF üretimi.
+1. **Çok Mağazalı Rota Optimizasyonu (VRP):** Tek bir frigorifik aracın aynı akşam birden fazla şubeden paket toplayıp birden fazla yardım kurumuna bırakması.
+2. **POS & Mobil Kamera Entegrasyonu:** `/market` içindeki Kasiyer QR doğrulama akışının mağaza barkod/kamera okuyucularına ve ERP kasa fişlerine doğrudan bağlanması.
+3. **Akredite VVB / Karbon Piyasası API Köprüsü:** EQUORA dMRV JSON/CSV denetim paketlerinin Verra/Gold Standard VVB doğrulayıcı portallarına ve e-Belge / GVK Md. 40/10 muhasebe yazılımlarına otomatik gönderimi.

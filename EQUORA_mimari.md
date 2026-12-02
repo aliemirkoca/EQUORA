@@ -407,3 +407,23 @@ Fiyatlama ve sipariş kararlarının birbirini beslediği kapalı döngü etkisi
   4. **Günlük Kapasite:** $\sum_i q_i \cdot y_{i,j} \le \text{Cap}_j$ (0 aşım garantisi).
 * **Doğrulanmış Sonuç (Naive En Yakına Yığ vs. EQUORA MILP):** 239/239 parti (`2.479` paket, `%100` kapsama, `3.685` öğün, `12.9 ton CO₂e`) `14/14` kuruma ortalama `2.28 km` mesafeyle atanmış; Naive yaklaşımdaki `3` kurumluk (`1.709` fazla paket) kapasite aşımı `0`'a indirilmiş, günlük dağıtım Gini katsayısı `0.8028 → 0.2987` ve 7 günlük kümülatif Gini `0.5295 → 0.2390` seviyesine iyileştirilmiştir. Onaylanan teslimatlar deterministik `EQ-S{store}-{org}-{hash4}` koduyla PostgreSQL `donation_allocations` tablosunda saklanır.
 
+---
+
+## 14. Faz 3C & 3D — İki Taraflı Anonim QR & dMRV Karbon Tasarruf Sertifikası
+
+Perakende gıda kurtarma zincirinin son halkasında **tüketici erişimi** ve **denetlenebilir karbon muhasebesi (dMRV)** birleştirilmiştir:
+
+1. **İki Taraflı KVKK Anonim QR Döngüsü (`src/api/qr_service.py`):**
+   * Canlı `rl_discount_recommendations` verisinden şube bazlı **Sürpriz Kurtarma Paketleri**, bağış havuzundan ayrılan günlük limitli **Ücretsiz Dayanışma Kutuları (`₺0`, `EQ-FREE-...`)** ve **Tekil İndirimli Ürünler** sunulur.
+   * Rezervasyon anında stok anlık düşülür, iptalde geri açılır; kasiyer tarafında (`/market`) hem müşteri (`EQ-RES-...` / `EQ-FREE-...`) hem Faz 2B kurum (`EQ-S...`) kodları kişisel veri (PII) içermeden doğrulanır ve ikinci okutmada `409 Conflict` ile engellenir.
+2. **dMRV Karbon Tasarruf Sertifikası & Çifte Sayım Kilidi (`src/api/carbon_certificate_service.py`):**
+   * Yalnızca **gerçekleşmiş teslimatlar** (`donation_allocations` → `CONFIRMED`/`DISPATCHED` ve `qr_reservations` → `PICKED_UP`) sertifika havuzuna alınır; her kalem `carbon_certificate_items` tablosunda `UNIQUE (source_type, source_ref_id)` kısıtıyla kilitlenerek aynı teslimat için ikinci sertifika basılması engellenir.
+   * **Net Karbon Muhasebesi (Yeşil Yıkama Koruması):**
+     $$
+     \text{Net Önlenen CO}_2\text{e} = \text{Brüt Gıda LCA CO}_2\text{e} - \text{Lojistik Taşıma CO}_2\text{e}
+     $$
+     Aynı `(store_id, org_id)` rotasındaki kurum teslimatları tek araç seferi olarak değerlendirilir (`0.18 kg CO₂/km` standart, `0.22 kg CO₂/km` `+4°C` frigorifik araç) ve sefer emisyonu kalemlere ağırlık oranında dağıtılır; yerinde müşteri QR teslimatlarında nakliye emisyonu `0.0 kg`'dır.
+   * **Kriptografik `SHA-256` Mühür & Herkese Açık Doğrulama (`/dogrula/{cert_no}`):** Sertifika metaverisi ve sıralı kilitli kalemlerin kanonik JSON temsilinden deterministik `SHA-256` üretilir; `/api/certificates/verify/{cert_no}` uç noktası hash'i canlı yeniden hesaplayarak belge bütünlüğünü doğrular.
+   * **Denetim & Uyumluluk Çıktıları:** Resmi A4 yazdırılabilir/PDF sertifika görünümü (`@media print`), denetçi (VVB / TSRS / GVK Md. 40/10) `JSON` & `CSV` indirme paketleri ve açık ISO 14064-2 / GHG Scope 3 metodoloji dipnotu.
+
+

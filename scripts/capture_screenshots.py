@@ -4,19 +4,21 @@ Girdi:
     - Canlı çalışan EQUORA arayüzü (`http://localhost:5173`) ve FastAPI (`http://127.0.0.1:8000`).
 
 Çıktı:
-    - `docs/screenshots/` altına 6 adet yüksek çözünürlüklü (1440px) PNG görsel:
-      01_risk_pricing.png, 01b_xai_shap_drawer.png, 02_smart_reorder.png,
-      03_digital_twin.png, 04_reports_esg.png, 05_partner_donation_preview.png.
+    - `docs/screenshots/` altına 8 adet yüksek çözünürlüklü (1440px) PNG görsel:
+      00_landing_home.png, 01_risk_pricing.png, 01b_xai_shap_drawer.png,
+      02_smart_reorder.png, 03_digital_twin.png, 04_reports_esg.png,
+      05_partner_donation_preview.png, 06_customer_qr_portal.png.
 
 Rol:
-    - README.md ve jüri sunumu için gerçek PostgreSQL/Parquet verileriyle render
-      edilmiş, tutarlı ve tekrar üretilebilir ekran görüntüleri üretir.
+    - README.md ve jüri sunumu için 3 yüzlü EQUORA ekosisteminin (`/`, `/musteri`,
+      `/market`) gerçek PostgreSQL/Parquet verileriyle render edilmiş görsellerini üretir.
 """
 
 from __future__ import annotations
 
 import base64
 import time
+import urllib.request
 from pathlib import Path
 
 from selenium import webdriver
@@ -138,18 +140,71 @@ def main() -> None:
             },
         )
 
-        # 1) Ekran 1 — Risk & RL İndirim Masası
-        driver.get(BASE_URL)
+        # 0) "/" — EQUORA Anasayfa & Canlı Paket Vitrini
+        driver.get(f"{BASE_URL}/")
+        WebDriverWait(driver, 25).until(
+            EC.presence_of_element_located(
+                (By.XPATH, "//*[contains(text(), 'Bugünün Sürpriz Kurtarma Paketleri')]")
+            )
+        )
+        time.sleep(2.2)
+        driver.execute_script("window.scrollTo(0, 0);")
+        _cdp_screenshot(driver, OUT_DIR / "00_landing_home.png", clip_height=1480)
+
+        # 6) "/musteri" — Müşteri & QR Kurtarma Ekranı (örnek QR biletiyle!)
+        driver.get(f"{BASE_URL}/musteri")
+        WebDriverWait(driver, 20).until(
+            EC.presence_of_element_located(
+                (By.XPATH, "//*[contains(text(), 'Sürpriz Kurtarma Paketleri')]")
+            )
+        )
+        time.sleep(1.5)
+        # Canlı bir paketi ayırıp gerçek SVG QR modalını yakala, sonra iptal/temizle
+        reserve_btn = WebDriverWait(driver, 15).until(
+            EC.element_to_be_clickable(
+                (By.XPATH, "(//button[contains(., 'Paketi Ayır & QR Oluştur')])[1]")
+            )
+        )
+        reserve_btn.click()
+        WebDriverWait(driver, 15).until(
+            EC.presence_of_element_located(
+                (By.XPATH, "//*[contains(text(), 'Rezervasyon Onaylandı')]")
+            )
+        )
+        time.sleep(1.2)
+        # Modalı kapatıp QR Kodlarım sekmesinde gerçek SVG QR bileti ile çek
+        go_tickets = WebDriverWait(driver, 10).until(
+            EC.element_to_be_clickable(
+                (By.XPATH, "//button[contains(., 'QR Kodlarıma Git')]")
+            )
+        )
+        go_tickets.click()
+        time.sleep(1.5)
+        _cdp_screenshot(driver, OUT_DIR / "06_customer_qr_portal.png", clip_height=1050)
+
+        # Oluşturulan geçici demo biletini temizle (canlı DB temiz kalsın)
+        code_el = driver.find_elements(By.XPATH, "//button[contains(., 'EQ-RES-')]")
+        if code_el:
+            demo_code = code_el[0].text.strip()
+            try:
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:8000/api/customer/reservations/{demo_code}/cancel",
+                    method="POST",
+                )
+                urllib.request.urlopen(req, timeout=5)
+            except Exception:
+                pass
+
+        # 1) "/market" — Ekran 1: Risk & RL İndirim Masası + QR Doğrula butonu
+        driver.get(f"{BASE_URL}/market")
         WebDriverWait(driver, 25).until(
             EC.presence_of_element_located((By.XPATH, "//article"))
         )
-        # Google Font ve verilerin tamamen yerleşmesini bekle
-        time.sleep(2.5)
+        time.sleep(2.2)
         driver.execute_script("window.scrollTo(0, 0);")
         _cdp_screenshot(driver, OUT_DIR / "01_risk_pricing.png", clip_height=1340)
 
         # 2) Ekran 1b — Açık TreeSHAP + Counterfactual XAI Çekmecesi
-        # RL İndirim Önerili filtresine geçip ilk yüksek riskli ürünün Neden? (AI) butonunu aç
         rl_filter_btn = WebDriverWait(driver, 10).until(
             EC.element_to_be_clickable(
                 (By.XPATH, "//button[contains(., 'RL İndirim Önerili')]")
@@ -165,10 +220,9 @@ def main() -> None:
         )
         why_btn.click()
         time.sleep(1.2)
-        # XAI çekmecesi ile birlikte üst satırları net kadraja al
         _cdp_screenshot(driver, OUT_DIR / "01b_xai_shap_drawer.png", clip_y=360, clip_height=920)
 
-        # 3) Ekran 2 — Akıllı Yeniden Sipariş (Perishable Newsvendor)
+        # 3) Ekran 2 — Akıllı Yeniden Sipariş
         driver.execute_script("window.scrollTo(0, 0);")
         _click_nav_button(driver, "Akıllı Sipariş")
         WebDriverWait(driver, 20).until(
@@ -177,7 +231,7 @@ def main() -> None:
         time.sleep(2.0)
         _cdp_screenshot(driver, OUT_DIR / "02_smart_reorder.png", clip_height=1380)
 
-        # 4) Ekran 3 — 60G Digital Twin, Performative Drift & Retrain Kanıtı
+        # 4) Ekran 3 — Digital Twin, Drift & Retrain
         driver.execute_script("window.scrollTo(0, 0);")
         _click_nav_button(driver, "Digital Twin")
         WebDriverWait(driver, 20).until(
@@ -188,7 +242,7 @@ def main() -> None:
         time.sleep(2.2)
         _cdp_screenshot(driver, OUT_DIR / "03_digital_twin.png", full_page=True)
 
-        # 5) Ekran 4 — AI & ESG Jüri Raporları
+        # 5) Ekran 4 — AI & ESG Raporları
         driver.execute_script("window.scrollTo(0, 0);")
         _click_nav_button(driver, "AI & ESG Raporları")
         WebDriverWait(driver, 20).until(
@@ -212,7 +266,6 @@ def main() -> None:
                 (By.XPATH, "//*[contains(text(), 'Kurum Bazlı Teslimat Kartları')]")
             )
         )
-        # Leaflet harita tile'larının tamamen yüklenmesini bekle
         time.sleep(3.5)
         _cdp_screenshot(
             driver, OUT_DIR / "05_partner_donation_preview.png", clip_height=1680
