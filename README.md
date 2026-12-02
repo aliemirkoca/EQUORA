@@ -85,7 +85,7 @@ EQUORA, tek bir kara-kutu tahmin modeli yerine birbiriyle konuşan **5 bilimsel 
 ### 2.2. Açıklanabilir Yapay Zekâ (`TreeSHAP + Karşı-Olgusal Gerekçe`)
 - **Ne Sorar?** *"Model bu ürüne neden yüksek risk dedi ve %20 indirim yapmazsak ne kaybederiz?"*
 - **Nasıl Çalışır?** Ekstra bağımlılık gerektirmeden LightGBM'in yerel C++ `pred_contrib=True` motoruyla 27 özelliğin kesin Shapley katkısını milisaniyeler içinde hesaplar ve her parti için `%0 İndirim (Bekleme)` vs. `Önerilen İndirim (d*)` karşı-olgusal (counterfactual) satış/fire/TL/CO₂ farkını Türkçe gerekçeye çevirir.
-- **Kanıtlanan Etki:** 50 rastgele satırda TreeSHAP toplamsallık aksiyomu ($\phi_0 + \sum \phi_j = \text{raw\_score}$) `< 1e-4` hata sınırıyla otomatik `pytest` altında doğrulanır.
+- **Kanıtlanan Etki:** 50 rastgele satırda TreeSHAP toplamsallık aksiyomu ($\phi_0 + \sum \phi_j = \text{raw score}$) `< 1e-4` hata sınırıyla otomatik `pytest` altında doğrulanır.
 
 ### 2.3. Faz 2A.2 — Dinamik Fiyatlama RL Ajanı (`MaskablePPO`)
 - **Ne Sorar?** *"Riskli bir partide DTE 4→2 penceresinde her gün hangi indirim kademesini (`%0..%50`) seçmeliyim?"*

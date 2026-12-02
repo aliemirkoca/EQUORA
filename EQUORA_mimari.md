@@ -344,7 +344,7 @@ Faz 1 temel Hurdle mimarisi aşağıdaki bilimsel doğrulama ve iyileştirme kat
 3. **Sızıntısız Olasılık Kalibrasyonu:**
    Validation seti `batch_id` bazında kronolojik iki yarıya (`val_cal`, `val_check`) bölünerek Isotonic/Sigmoid kalibratör yalnızca `val_check` Brier Score'u iyileştirirse aktif edilir.
 4. **Yerleşik C++ TreeSHAP (`pred_contrib=True`):**
-   Harici bağımlılık olmadan her parti için yerel Shapley katkıları hesaplanır ve toplamsallık (efficiency) aksiyomu ($\phi_0 + \sum_{j=1}^{27}\phi_j = \text{raw\_score}$, tolerans $< 10^{-4}$) otomatik testlerle doğrulanır.
+   Harici bağımlılık olmadan her parti için yerel Shapley katkıları hesaplanır ve toplamsallık (efficiency) aksiyomu ($\phi_0 + \sum_{j=1}^{27}\phi_j = \text{raw score}$, tolerans $< 10^{-4}$) otomatik testlerle doğrulanır.
 
 ---
 
