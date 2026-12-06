@@ -407,7 +407,7 @@ flowchart TB
 
 | Modül / Klasör | Ana Sınıf / Dosya | Sorumluluk |
 | :--- | :--- | :--- |
-| `src/data_pipeline/` | `FefoInventorySimulator`, `db_loader.py` | 3 şube × 84 SKU gerçekçi FEFO stok hareketleri ve PostgreSQL yükleme |
+| `src/data_pipeline/` | `TurkishCatalogBuilder`, `FefoInventorySimulator`, `db_loader.py` | 4 dış/gerçek perakende veri setiyle ampirik olarak kalibre edilmiş 180 günlük FEFO stok hareketleri (3 şube × 84 SKU) ve PostgreSQL yükleme |
 | `src/ml_pipeline/` | `EquoraHurdleModel`, `TweedieWasteBenchmark`, `CO2ImpactCalculator` | Sızıntısız 27-özellik Polars pipeline, Hurdle vs Tweedie, ekonomik eşik ve LCA CO₂ |
 | `src/explainability/` | `EquoraShapExplainer`, `DiscountDecisionExplainer` | LightGBM C++ TreeSHAP ve karşı-olgusal Türkçe karar gerekçesi üretimi |
 | `src/rl_pricing/` | `EquoraDiscountEnv`, `MaskablePPO`, `RLPolicyEvaluator` | 21-boyutlu Gymnasium ortamı, monoton maskeli RL eğitimi ve 6'lı politika yarışı |
@@ -418,6 +418,17 @@ flowchart TB
 | `frontend/` | `LandingHomePage`, `CustomerPortalPage`, `CashierQrModal`, `CarbonCertificateModal`, `CertificateVerifyPage` | 4 yüzeyli web uygulaması (`/`, `/musteri`, `/market`, `/dogrula`), A4 PDF sertifika, `qrcode.react`, Recharts ve Leaflet haritası |
 
 > **Dayanıklılık (PostgreSQL-First + Otomatik Parquet Fallback):** Backend öncelikle yerel PostgreSQL `equora_db` veritabanına bağlanır ve yönetici onaylarını `manager_action_logs` tablosuna yazar. PostgreSQL kapalıysa sunucu çökmeden otomatik olarak `data/` altındaki Parquet dosyalarına ve yerel JSON aksiyon günlüğüne geçerek aktif veri kaynağını üst barda şeffafça gösterir.
+
+### Veri Kaynakları ve Ampirik Kalibrasyon (Hibrit FEFO Veri Hattı)
+
+Perakende zincirlerinin parti ve SKT bazlı (*lot-level*) stok hareket verileri ticari gizlilik nedeniyle kamuya açık değildir. Bu nedenle EQUORA, rastgele sentetik sayı üretmek yerine **4 gerçek ve referans perakende veri setinden** **Polars LazyFrame** ile çıkarılan ampirik profillerle kalibre edilmiş **180 günlük hibrit bir FEFO simülasyon ortamı** (`3 şube × 84 özgün SKU`, `Gamma-Poisson` talep ve günlük `IN`/`OUT`/`WASTE` hareketleri) kullanır:
+
+| Kaynak Veri Seti | Veri Türü | Polars LazyFrame ile Çıkarılan Ampirik Parametreler |
+| :--- | :--- | :--- |
+| `turkish_market/MarketSales.xlsx` | Gerçek Türkiye market satış verisi | **6** bozulabilir gıda kategorisinde (`14 × 6`) **84 özgün ürün kataloğu**, işlem sıklığından kategori içi popülerlik ağırlığı (`popularity_weight`), `869...` EAN-13 barkod ve güncel TR fiyat ölçeklemesi |
+| `fresh_retail/train.parquet` | Gerçek taze gıda perakende verisi (*FreshRetailNet-50K*) | Günlük satış dağılımı (ortalama/CV), sıfır-satış olasılığı (`zero_sale_prob`), hafta içi/hafta sonu ve tatil çarpanı, kötü hava/yağış (`precpt ≥ P90`) talep şoku frekansı ve `08:00–21:59`'a normalize 24 saatlik satış yoğunluğu |
+| `grocery_inventory/Grocery_Inventory_and_Sales_Dataset.csv` | Envanter & satış verisi | `Date_Received`–`Expiration_Date` farkından kategori bazlı raf ömrü (`shelf_life_days`) dağılımı (`P10–P90`), stok devir hızı (`Inventory_Turnover_Rate`) ve medyan `Reorder_Level` / `Reorder_Quantity` oranları |
+| `retail_markdown/SYNTHETIC Markdown Dataset.csv` | İndirim esnekliği referans verisi | `Markdown_1..4` kademelerinden medyan fiyat esnekliği (`markdown_elasticity`) ve `%0–%50` (`0.00`, `0.15`, `0.30`, `0.50`) indirim kademelerine göre satış artışı (lift) katsayıları |
 
 ---
 
