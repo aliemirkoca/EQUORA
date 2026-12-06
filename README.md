@@ -2,7 +2,7 @@
 
 <img src="docs/assets/equora-banner.svg" alt="EQUORA — Akıllı Gıda Kurtarma, Dinamik Fiyatlama ve Market İkizi" width="100%" />
 
-<br /><br />
+<h3>Marketlerde son tüketim tarihi yaklaşan gıdaları çöpe gitmeden 48–96 saat önce yakalayan,<br />dinamik indirim ve adil bağışla kurtaran, etkisini SHA-256 karbon sertifikasıyla kanıtlayan uçtan uca yapay zekâ platformu.</h3>
 
 ![Python](https://img.shields.io/badge/Python-3.13-1F4D36?style=for-the-badge&logo=python&logoColor=8FD3A8)
 ![Polars](https://img.shields.io/badge/Polars-LazyFrame-2F7D4F?style=for-the-badge&logo=polars&logoColor=white)
@@ -15,36 +15,92 @@
 
 <br />
 
-**[Neden EQUORA?](#1-neden-equora--problem-ve-çözüm-hikâyesi)** ·
-**[Modeller Ne Yapar?](#2-yapay-zekâ-ve-optimizasyon-modelleri-ne-yapar)** ·
-**[Sistem Mimarisi](#3-sistem-mimarisi--katman-katman-işleyiş)** ·
-**[Ekran Ekran Tur](#4-ekran-ekran-uygulama-turu)** ·
-**[Deney Sonuçları](#5-doğrulanmış-deney-sonuçları-jüri-özeti)** ·
-**[Hızlı Başlangıç](#6-3-adımda-hızlı-başlangıç)** ·
-**[Gelecek Vizyonu](#8-gelecek-geliştirme-vizyonu)**
+**[30 Saniyede EQUORA](#equora-ne-yapar--30-saniyede-özet)** ·
+**[Neden Farklı?](#1-neden-equora--problem-çözüm-ve-farkımız)** ·
+**[Ekran Ekran Tur (13 Ekran)](#2-ekran-ekran-canlı-uygulama-turu)** ·
+**[Yapay Zekâ Motorları](#3-arka-plandaki-7-yapay-zekâ-ve-optimizasyon-katmanı)** ·
+**[Deney Sonuçları](#4-doğrulanmış-deney-sonuçları-jüri-özeti)** ·
+**[Mimari](#5-sistem-mimarisi--katman-katman-işleyiş)** ·
+**[Hızlı Başlangıç](#6-3-adımda-hızlı-başlangıç)**
 
 </div>
 
 ---
 
-### Tek Bakışta EQUORA
+### Rakamlarla Kanıtlanan Etki
 
-| 60 Günlük Kapalı Döngü Fire Azalımı | Önlenen Karbon Ayak İzi (60G) | 48 Saat Erken TL Yakalama | Retrain Sonrası Kalibrasyon İyileşmesi |
+| 60 Günlük Gıda Firesi Azalımı | Önlenen Karbon & Ekonomik Değer | 48 Saat Erken Risk Yakalama | Adil Bağış & Operasyonel Güvenlik |
 | :---: | :---: | :---: | :---: |
-| **-%51.15** | **75.2 ton CO₂e** | **%97.56** | **-%68.38 ECE** |
-| `30.403 → 14.853 adet` (`EQUORA_FULL`) | `+₺758.431` sosyal-ekonomik katkı | Hurdle `PR-AUC 0.9061` · `0` sızıntı | Brier `-%27.51` · WAPE `-52.65 puan` |
-
-> **EQUORA** (*Equity & Resource Allocation*), bozulabilir perakende gıda tedarik zincirinde **son tüketim tarihi (SKT)** yaklaşan ürünleri çöpe gitmeden 48–96 saat önce yakalayan, **pekiştirmeli öğrenme (RL)** ile dinamik fiyatlayarak kârını kurtaran, **Perishable Newsvendor** ile fazla siparişi kaynağında önleyen, artık stoğu **MILP adil eşleştirme** ile sosyal yardım kuruluşlarına yönlendiren ve **dört yüzeyli canlı web platformu** (`/` Anasayfa Vitrini, `/musteri` Ücretsiz Dayanışma Kutuları & Anonim QR Uygulaması, `/market` B2B Market + Kasiyer QR + dMRV Karbon Sertifikası, `/dogrula/{cert_no}` Herkese Açık SHA-256 Doğrulama) ile uçtan uca birleştiren bir **B2B + B2C Market AI & MLOps** platformudur.
+| **-%51.15** | **75.2 ton CO₂e** | **%97.56 TL** | **14 / 14 Kurum** |
+| `30.403 → 14.853 adet` (Digital Twin) | `+₺758.431` sosyal-ekonomik katkı | Hurdle `PR-AUC 0.9061` · `0` sızıntı | `0` soğuk zincir / kapasite aşımı · `Gini 0.299` |
 
 ---
 
-## 1. Neden EQUORA? — Problem ve Çözüm Hikâyesi
+## EQUORA Ne Yapar? — 30 Saniyede Özet
+
+> **EQUORA** (*Equity & Resource Allocation*), sadece elde kalmış ürünleri son gün indirimle satmaya çalışan bir pazar yeri değildir. Bir ürün rafa girdiği andan itibaren son tüketim tarihi (**SKT**) riskini öngören, **4 adımda çöpten değer üreten** bütünleşik bir **B2B + B2C Market Yapay Zekâ Ekosistemidir**:
+
+| Adım | Ne Yapar? | Kime Fayda Sağlar? |
+| :--- | :--- | :--- |
+| **1. Erken Yakala & Açıkla** | Raftaki her partinin **SKT'sine 48–96 saat kala** satılamama ihtimalini (`Hurdle ML`) ve nedenini (`TreeSHAP`) mağaza müdürüne Türkçe açıklar. | Market şube yöneticisi son güne kalmadan aksiyon alır. |
+| **2. Akıllı İndirimle Kurtar** | Pekiştirmeli öğrenme (`MaskablePPO`) kârı eritmeden ideal indirim oranını (`%0–%50`) önerir; tüketiciye **%40'a varan indirimli sürpriz paket** ve **ücretsiz (`₺0`) dayanışma kutusu** olarak sunar. | Market kârını korur; tüketici kimlik vermeden (KVKK anonim QR) uygun/ücretsiz taze gıdaya ulaşır. |
+| **3. Adil Paylaş & Kaynakta Önle** | İndirim sonrası artan ürünler `+4°C` soğuk zincir ve mesafe kısıtıyla **14 İstanbul yardım kurumuna** adil dağıtılır (`MILP`); fazla sipariş bir sonraki siparişte kaynağında kesilir (`Newsvendor`). | Gıda bankaları, aşevleri ve yurtlar dengeli pay alır; israf döngüsü kaynağında kırılır. |
+| **4. Karbonu Kanıtla & Doğrula** | Gerçekleşen her teslimat (nakliye emisyonu düşülerek) çifte sayım kilidi ve **`SHA-256` mühürlü A4 dMRV Karbon Sertifikası**na dönüşür; herkes `/dogrula` adresinden denetleyebilir. | Market zinciri yeşil yıkamasız ESG/TSRS/GVK Md. 40/10 denetim kanıtı elde eder. |
+
+### Tek Platform, 4 Canlı Yüzey
+
+| Yüzey / Adres | Kullanıcı | Ne Yapılır? |
+| :--- | :--- | :--- |
+| **`/` Anasayfa Vitrini** | Ziyaretçi & Jüri | Canlı stoktan anlık **107 kurtarma kutusu** (`11` ücretsiz dayanışma kutusu dahil), **62 RL indirimli ürün**, **13.036 kg CO₂e** ve portal girişleri |
+| **`/musteri` Tüketici & QR** | Müşteri & İhtiyaç Sahibi | KVKK anonim tek tıkla **Ücretsiz (`₺0`) Dayanışma Kutusu** veya **RL İndirimli Paket** ayırma ve canlı **SVG QR bilet** alma |
+| **`/market` B2B Yönetim & Kasiyer** | Market Yöneticisi & Kasiyer | 5 AI karar ekranı (Risk & RL, Akıllı Sipariş, 60G Digital Twin, ESG & dMRV Sertifika, Bağış Haritası) + **Kasiyer QR Doğrulama** |
+| **`/dogrula/{cert_no}` Denetim** | Bağımsız Denetçi & Paydaş | Giriş gerektirmeden sertifika **`SHA-256`** parmak izini canlı yeniden hesaplama ve kilitli teslimat kalemlerini `JSON`/`CSV` indirme |
+
+### İlk Bakışta EQUORA (4 Öne Çıkan Ekran)
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>1. Anasayfa & Canlı Kurtarma Vitrini (<code>/</code>)</strong><br />
+      <img src="docs/screenshots/00_landing_home.png" alt="EQUORA Anasayfa Vitrini" width="100%" />
+    </td>
+    <td width="50%">
+      <strong>2. B2B Risk Tahmini & RL İndirim Masası (<code>/market</code>)</strong><br />
+      <img src="docs/screenshots/01_risk_pricing.png" alt="Risk Tahmini ve RL İndirim Masası" width="100%" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>3. Faz 2B Adil Bağış & İstanbul Teslimat Haritası</strong><br />
+      <img src="docs/screenshots/05_partner_donation_preview.png" alt="İstanbul Bağış Haritası" width="100%" />
+    </td>
+    <td width="50%">
+      <strong>4. SHA-256 Mühürlü Resmi A4 dMRV Karbon Sertifikası</strong><br />
+      <img src="docs/screenshots/08b_carbon_certificate_a4.png" alt="Resmi A4 dMRV Karbon Sertifikası" width="100%" />
+    </td>
+  </tr>
+</table>
+
+---
+
+## 1. Neden EQUORA? — Problem, Çözüm ve Farkımız
 
 Perakende gıda zincirlerinde taze et, süt, şarküteri, fırın ve manav reyonları her gün üç yapısal kör noktayla boğuşur:
 
 1. **Geç Fark Etme (Reaktif Operasyon):** SKT'si yaklaşan bir parti çoğu zaman rafta son 24 saatte fark edilir; o noktada ne indirimle eritilebilir ne de lojistik olarak güvenle bağışlanabilir.
 2. **Rastgele İndirimle Kâr Yakma:** Önündeki **FEFO (First Expired, First Out)** kuyruğunu ve talep hızını bilmeden sabit `%30–%50` etiket basmak, zaten tam fiyattan satılacak ürünlerin marjını gereksiz yere eritir.
 3. **Rebound (Geri Tepme) Etkisi:** Yalnızca indirim yapmak tek başına yetmez — indirimle raf daha hızlı boşaldığında market aynı eski yüksek miktarla yeniden sipariş verirse israf döngüsü beslenmeye devam eder.
+
+### Klasik Gıda Kurtarma Uygulamalarından Farkı Nedir?
+
+| Özellik | Klasik İndirim / Sürpriz Kutu Uygulamaları | **EQUORA Ekosistemi** |
+| :--- | :--- | :--- |
+| **Müdahale Zamanı** | Reaktif (ürün son güne kalınca manuel kutu) | **Proaktif — 48–96 saat önceden** Hurdle ML + FEFO kuyruk tahmini |
+| **Fiyatlama Kararı** | Sabit / sezgisel `%50` indirim | **MaskablePPO RL** ile kâr + karbon dengeli, monoton (`0` ihlal) dinamik indirim |
+| **Sipariş Kaynağında Önleme** | Yok (fazla sipariş ertesi hafta tekrar eder) | **Perishable Newsvendor** ile koli kısıtlı optimum sipariş (`-%8.47` fazla alım) |
+| **Açıklanabilirlik (XAI)** | Kara kutu veya manuel süreç | **LightGBM C++ TreeSHAP** + `%0` vs. önerilen indirim karşı-olgusal Türkçe gerekçe |
+| **Sosyal Erişim & Bağış** | Sadece ücretli satış veya en yakına rastgele bağış | **Ücretsiz (`₺0`) KVKK Anonim Dayanışma Kutuları** + **MILP Adil Bağış** (`Gini 0.80 → 0.30`) |
+| **Etki Doğrulama & MLOps** | Beyana dayalı tahmini CO₂ sayısı | **60G Digital Twin + Kapalı Döngü Retrain** + **`SHA-256` Çifte Sayım Kilitli dMRV Sertifika** |
 
 ### Bir Ürün Partisinin EQUORA'daki 5 Günlük Yolculuğu
 
@@ -61,9 +117,11 @@ Somut bir **Dana Kuşbaşı** partisinin Şube 1 (Merkez · Kadıköy) rafındak
   ├─▶ TreeSHAP XAI: Şube müdürüne "Mevcut satış hızı SKT'ye yetişmiyor; önde eski kuyruk var" gerekçesini sunar.
   └─▶ Faz 2A.2 MaskablePPO RL: %0'dan %20'ye monoton indirim önerir; ekstra satışla hem kârı hem 18+ kg CO₂e'yi kurtarır.
 
-[DTE 1 → 0 · Sosyal Yardım Köprüsü (Faz 2B Hazır)]
-  İndirim penceresi sonunda satılamadan kalacağı öngörülen artık adet (expected_residual_qty)
-  otomatik olarak +4°C soğuk zincir etiketiyle canlı Bağış Havuzuna aktarılır.
+[DTE 1 → 0 · Sosyal Yardım, Anonim QR & dMRV Sertifika]
+  İndirim penceresi sonunda satılamadan kalacağı öngörülen artık adet (expected_residual_qty):
+  ├─▶ Faz 2B FairDonationMatcher (MILP): +4°C soğuk zincir etiketiyle en adil İstanbul yardım kurumuna atanır.
+  ├─▶ Faz 3C KVKK Anonim QR: Tüketiciye indirimli/ücretsiz (₺0) QR bileti üretilir, kasada tek tıkla doğrulanır.
+  └─▶ Faz 3D dMRV Karbon Sertifikası: Gerçekleşen teslimat nakliye emisyonu düşülerek SHA-256 ile mühürlenir.
 
 [Sonraki Sipariş · Kaynakta Önleme & Kapalı Döngü MLOps]
   ├─▶ SmartReorderOptimizer (Newsvendor): Bu şubedeki geçmiş fire + RL kurtarma oranına bakarak
@@ -73,96 +131,13 @@ Somut bir **Dana Kuşbaşı** partisinin Şube 1 (Merkez · Kadıköy) rafındak
 
 ---
 
-## 2. Yapay Zekâ ve Optimizasyon Modelleri Ne Yapar?
+## 2. Ekran Ekran Canlı Uygulama Turu
 
-EQUORA, tek bir kara-kutu tahmin modeli yerine birbiriyle konuşan **7 bilimsel yapay zekâ, optimizasyon ve denetlenebilir etki katmanı** üzerine kuruludur:
+Aşağıdaki **13 ekran görüntüsü**, sahte (mock) veri olmadan doğrudan canlı PostgreSQL `equora_db`, eğitilmiş modeller ve FastAPI backend üzerinden yakalanmıştır.
 
-### 2.1. Faz 1 & 1.5 — İki Aşamalı Hurdle ML (`EquoraHurdleModel`) vs. Tweedie (`p* = 1.4`)
-- **Ne Sorar?** *"Bu ürün partisi SKT günü geldiğinde çöpe kalacak mı ($\hat{p}$), kalırsa kaç adet kalacak ($\hat{q}$)?"*
-- **Nasıl Çalışır?** Kapanmış partilerin yarısı `0` fire verirken diğer yarısı sağa çarpık pozitif tam sayılar üretir (*zero-inflated* dağılım). EQUORA, tekil regresyon yanlılığını önlemek için **Aşama 1 (`LGBMClassifier`)** + **Aşama 2 (`log1p_l2` koşullu `LGBMRegressor` + Duan Smearing)** kullanır; karar eşiğini ($\theta^* = 0.54$, parti bazlı $\theta^*_{\text{batch}} = 0.69$) asimetrik finansal maliyetle optimize eder.
-- **Kanıtlanan Etki:** Out-of-Time testte `ROC-AUC 0.8496`, `PR-AUC 0.9061`, birleşik `WAPE %57.64` (Tweedie `p*=1.4`: `0.8590 PR-AUC`, `%57.89 WAPE`), **48 saat kala %97.56 TL erken yakalama** ve **53.4 ton önlenebilir CO₂e**.
+### A. Tüketici & Kasa Deneyimi (B2C + KVKK Anonim QR)
 
-### 2.2. Açıklanabilir Yapay Zekâ (`TreeSHAP + Karşı-Olgusal Gerekçe`)
-- **Ne Sorar?** *"Model bu ürüne neden yüksek risk dedi ve %20 indirim yapmazsak ne kaybederiz?"*
-- **Nasıl Çalışır?** Ekstra bağımlılık gerektirmeden LightGBM'in yerel C++ `pred_contrib=True` motoruyla 27 özelliğin kesin Shapley katkısını milisaniyeler içinde hesaplar ve her parti için `%0 İndirim (Bekleme)` vs. `Önerilen İndirim (d*)` karşı-olgusal (counterfactual) satış/fire/TL/CO₂ farkını Türkçe gerekçeye çevirir.
-- **Kanıtlanan Etki:** 50 rastgele satırda TreeSHAP toplamsallık aksiyomu ($\phi_0 + \sum \phi_j = \text{raw score}$) `< 1e-4` hata sınırıyla otomatik `pytest` altında doğrulanır.
-
-### 2.3. Faz 2A.2 — Dinamik Fiyatlama RL Ajanı (`MaskablePPO`)
-- **Ne Sorar?** *"Riskli bir partide DTE 4→2 penceresinde her gün hangi indirim kademesini (`%0..%50`) seçmeliyim?"*
-- **Nasıl Çalışır?** `21` boyutlu normalize durum vektörü (FEFO kuyruğu, Faz 1 $\hat{p}/\hat{q}$, satış hızı, elastikiyet, karbon gölge fiyatı) üzerinde aksiyon maskeli **MaskablePPO** eğitilir. Monoton indirim maskesi ($d_t \ge d_{t-1}$) fiyat itibarını korur; çıkar çatışmasız ödül fonksiyonu market kârı, `%8` EQUORA komisyonu ve `2.50 TL/kg` karbon değerini dengeler.
-- **Kanıtlanan Etki:** 1.805 Out-of-Time test bölümünde **₺3.524.760** sosyal-ekonomik değer (`p < 0.001`), **-%16.9** fire azalımı (`p = 2.9e-81`), **22.9 ton CO₂e** tasarrufu ve temel + stres testlerinde (`DTE=0`, `%15` yamyamlaşma) **0 monotonluk ihlali**.
-
-### 2.4. Akıllı Yeniden Sipariş (`Perishable Newsvendor`)
-- **Ne Sorar?** *"Hangi şubede hangi üründen kaç koli sipariş verirsek hem çöpü kaynağında keseriz hem yok satmayız?"*
-- **Nasıl Çalışır?** Faz 2A.2'den ölçülen kategori bazlı RL kurtarma oranlarını ($\gamma_{\text{RL}}$) aşırı sipariş maliyetine geri besleyen **Perishable Newsvendor** kritik fraktil modeli her şube-ürün için optimum sipariş ($Q^*$) ve yeniden sipariş noktasını (`ROP`) ilgili kategorinin koli katına (`case_pack`) ve `[0.65x, 1.20x]` bandına sığdırarak hesaplar.
-- **Kanıtlanan Etki:** 252 SKU-şube çiftinde ortalama **-%8.47** sipariş kalibrasyonu ile aylık **4.409 adet** önlenen fire, **₺491.536** tasarruf ve **23.6 ton CO₂e** azaltımı.
-
-### 2.5. 60 Günlük Digital Twin & Kapalı Döngü Retrain (`Performative Shift`)
-- **Ne Sorar?** *"Fiyatlama + Akıllı Sipariş birlikte 60 gün gerçek markette çalışırsa stockout ne olur ve model kendi başarısından dolayı drift yaşar mı?"*
-- **Nasıl Çalışır?** Ortak Rastgele Sayılar (**CRN**) altında `BASELINE_NO_ACTION`, `EQUORA_PRICING_ONLY` ve `EQUORA_FULL` paralel yarıştırılır. `EQUORA_FULL` fire oranını `%61 → %35.9`'a çektiğinde statik `hurdle_v1` modelinde **Performative Shift** oluşur; `DriftMonitor` bunu haftalık PSI/PR-AUC ile yakalar ve `ClosedLoopRetrainer`, Gün `1..30` yeni rejim verisini (`ağırlık=1.00`) tarihsel eğitimle (`ağırlık=0.30`) harmanlayarak `models/hurdle_v2_adapted/` modelini eğitir.
-- **Kanıtlanan Etki:** 60 günde **-%51.15 fire**, **75.2 ton CO₂e**, **+₺758.431** sosyal-ekonomik artış (`%2.67` stockout, `0` negatif stok); Gün `31..60` Out-of-Time penceresinde Retrain sonrası **Brier -%27.51**, **ECE -%68.38** ve **WAPE -52.65 puan** toparlanma.
-
-### 2.6. Faz 2B — Coğrafi & Adil Yardım Kuruluşu Eşleştirme (`FairDonationMatcher` — MILP)
-- **Ne Sorar?** *"İndirim penceresi sonunda elde kalacak paketleri hangi gıda bankası, aşevi, öğrenci yurdu ve barınaklara nasıl atarsak hem soğuk zincir/mesafe/kapasite kısıtlarını %100 korur hem adil dağıtırız?"*
-- **Nasıl Çalışır?** `scipy.optimize.milp` ile 3 İstanbul şubesi (Kadıköy, Beşiktaş, Üsküdar) ile çevre ilçelerdeki **14 yardım kuruluşu** arasında Haversine mesafesi (`+4°C` soğuk zincir `<= 8 km`, standart `<= 15 km`), günlük kapasite, kategori uyumu, aciliyet (`DTE=0`) ve son 7 günlük alım adaleti (Gini) altında tamsayılı optimizasyon çözer; her atama için `EQ-S...` teslimat kodu üretir.
-- **Kanıtlanan Etki:** **239/239 parti (`2.479` paket, `%100` kapsama)**, **3.685 öğün**, **12.9 ton CO₂e**, `14/14` kuruma adil erişim; Naive "En Yakına Yığ" yaklaşımına göre günlük Gini **`0.8028 → 0.2987`**, 7 günlük Gini **`0.5295 → 0.2390`**, kapasite aşımı `3 kurum / 1.709 fazla paket → 0` ve ortalama `2.28 km` teslimat mesafesi.
-
-### 2.7. Faz 3C & 3D — İki Taraflı KVKK Anonim QR & dMRV Karbon Tasarruf Sertifikası (`SHA-256`)
-- **Ne Sorar?** *"Tüketiciler kimlik paylaşmadan indirimli veya ücretsiz (`₺0`) son saat kutularını nasıl teslim alır ve gerçekleşen gıda kurtarma etkisi çifte sayım olmadan kriptografik karbon sertifikasına nasıl dönüşür?"*
-- **Nasıl Çalışır?** `CustomerQrService`, RL indirimli sürpriz paketler (`EQ-RES-...`) ile bağış havuzundan ayrılan günlük limitli ücretsiz dayanışma kutuları (`EQ-FREE-...`, `₺0`) için anlık stok senkronlu SVG QR biletleri üretir; kasiyer tek ekrandan hem müşteri hem kurum (`EQ-S...`) kodlarını doğrular (`409 Conflict` çift okutma koruması). `CarbonCertificateService` ise yalnızca **gerçekleşmiş teslimatları** (`CONFIRMED`/`DISPATCHED` bağışlar ve `PICKED_UP` QR alımları) **Net Karbon Muhasebesi** (`Brüt LCA − Nakliye Emisyonu`), `UNIQUE (source_type, source_ref_id)` çifte sayım kilidi ve kanonik `SHA-256` mühürle resmi A4 PDF + JSON/CSV denetim paketine dönüştürür.
-- **Kanıtlanan Etki:** 0 kişisel veri (PII), çift kullanıma karşı `409 Conflict` kilidi, çifte karbon sayımına karşı veritabanı düzeyinde `UNIQUE` kilidi ve `/dogrula/{cert_no}` adresinden herkese açık canlı `SHA-256` bütünlük doğrulaması (`pytest` altında doğrulanır).
-
----
-
-## 3. Sistem Mimarisi — Katman Katman İşleyiş
-
-```mermaid
-flowchart TB
-    DB["PostgreSQL equora_db (products & stock_movements)"] --> DP["Veri Katmani: Polars LazyFrame + FEFO Kuyrugu"]
-    DP --> ML["Faz 1 & 1.5: EquoraHurdleModel + TreeSHAP"]
-    ML --> RL["Faz 2A.2: MaskablePPO Dinamik Fiyatlama (21-dim)"]
-    RL --> SR["Faz 2: Perishable Newsvendor Akilli Siparis"]
-    RL --> DM["Faz 2B: FairDonationMatcher MILP (14 Istanbul Kurumu)"]
-    ML --> DT["Faz 2: 60G CRN Digital Twin + DriftMonitor"]
-    RL --> DT
-    SR --> DT
-    DT --> MLOps["Faz 3B: ClosedLoopRetrainer (hurdle_v2_adapted)"]
-    ML --> API["Faz 3A: FastAPI REST API (PG-First + Parquet Fallback)"]
-    RL --> API
-    SR --> API
-    DM --> API
-    DT --> API
-    MLOps --> API
-    API --> QR["Faz 3C: CustomerQrService (KVKK Anonim QR + Stok Senkronu)"]
-    API --> CERT["Faz 3D: CarbonCertificateService (dMRV + SHA-256 + Cifte Sayim Kilidi)"]
-    API --> UI_M["/market: B2B Market Paneli + Kasiyer QR + A4 Sertifika"]
-    QR --> UI_C["/ ve /musteri: Anasayfa Vitrini + Anonim SVG QR + Ucretsiz Kutu"]
-    QR --> UI_M
-    CERT --> UI_M
-    CERT --> UI_V["/dogrula/EQ-CO2-...: Herkese Acik SHA-256 Dogrulama + JSON/CSV"]
-```
-
-### Katman Sorumlulukları
-
-| Modül / Klasör | Ana Sınıf / Dosya | Sorumluluk |
-| :--- | :--- | :--- |
-| `src/data_pipeline/` | `FefoInventorySimulator`, `db_loader.py` | 3 şube × 84 SKU gerçekçi FEFO stok hareketleri ve PostgreSQL yükleme |
-| `src/ml_pipeline/` | `EquoraHurdleModel`, `TweedieWasteBenchmark`, `CO2ImpactCalculator` | Sızıntısız 27-özellik Polars pipeline, Hurdle vs Tweedie, ekonomik eşik ve LCA CO₂ |
-| `src/explainability/` | `EquoraShapExplainer`, `DiscountDecisionExplainer` | LightGBM C++ TreeSHAP ve karşı-olgusal Türkçe karar gerekçesi üretimi |
-| `src/rl_pricing/` | `EquoraDiscountEnv`, `MaskablePPO`, `RLPolicyEvaluator` | 21-boyutlu Gymnasium ortamı, monoton maskeli RL eğitimi ve 6'lı politika yarışı |
-| `src/inventory_opt/` | `SmartReorderOptimizer` | RL kurtarma oranlı Perishable Newsvendor sipariş ve ROP optimizasyonu |
-| `src/donation_matching/` | `DonationCatalogManager`, `FairDonationMatcher` | 3 şube × 14 İstanbul kurumu, Haversine + `scipy.optimize.milp` adil eşleştirme |
-| `src/digital_twin/` | `EquoraDigitalTwin`, `DriftMonitor`, `ClosedLoopRetrainer` | 60G CRN kapalı döngü ikiz, haftalık PSI/PR-AUC drift ve adaptif retrain |
-| `src/api/` | `EquoraDataRepository`, `CustomerQrService`, `CarbonCertificateService`, `main.py` | Saf Polars 27 REST endpoint, `manager_action_logs`, `donation_allocations`, `qr_reservations`, `carbon_certificates` |
-| `frontend/` | `LandingHomePage`, `CustomerPortalPage`, `CashierQrModal`, `CarbonCertificateModal`, `CertificateVerifyPage` | 4 yüzeyli web uygulaması (`/`, `/musteri`, `/market`, `/dogrula`), A4 PDF sertifika, `qrcode.react`, Recharts ve Leaflet haritası |
-
-> **Dayanıklılık (PostgreSQL-First + Otomatik Parquet Fallback):** Backend öncelikle yerel PostgreSQL `equora_db` veritabanına bağlanır ve yönetici onaylarını `manager_action_logs` tablosuna yazar. PostgreSQL kapalıysa sunucu çökmeden otomatik olarak `data/` altındaki Parquet dosyalarına ve yerel JSON aksiyon günlüğüne geçerek aktif veri kaynağını üst barda şeffafça gösterir.
-
----
-
-## 4. Ekran Ekran Uygulama Turu
-
-### Anasayfa Vitrini (`/`) — Canlı Etki ve İki Taraflı Portal Kapısı
+#### 1) Anasayfa Vitrini (`/`) — Canlı Etki ve İki Taraflı Portal Kapısı
 Kullanıcının karşılaştığı ana giriş ekranı (`LandingHomePage`), canlı PostgreSQL/RL çıktılarıyla anlık **107 aktif kurtarma kutusunu** (`11` ücretsiz dayanışma kutusu dahil), **62 RL indirimli ürünü**, **13.036 kg önlenebilir CO₂e**'yi ve **14 yardım kurumunu** tek vitrinde sunar; ziyaretçiyi **`Müşteri & QR Ekranı (/musteri)`** veya **`Market Yönetim Paneli (/market)`** yüzeyine yönlendirir.
 
 ![EQUORA Anasayfa ve Canlı Sürpriz / Ücretsiz Kurtarma Paketleri](docs/screenshots/00_landing_home.png)
@@ -172,14 +147,14 @@ Kullanıcının karşılaştığı ana giriş ekranı (`LandingHomePage`), canl�
 
 ---
 
-### Müşteri Kurtarma Pazarı (`/musteri`) — Ücretsiz Dayanışma Kutuları (`₺0`) & RL Sürpriz Paketler
+#### 2) Müşteri Kurtarma Pazarı (`/musteri`) — Ücretsiz Dayanışma Kutuları (`₺0`) & RL Sürpriz Paketler
 B2C kurtarma ekranı (`CustomerPortalPage`), tüketicilerin şube ve tür filtresiyle (`Tüm Kutular`, `Ücretsiz Kutular (₺0)`, `RL İndirimli Paketler`) bağış havuzundan ayrılan **Ücretsiz Dayanışma Kutularını (`₺0`, kişi başı adil 1 kutu)**, **%35–%50 indirimli Sürpriz Paketleri** veya **62 Tekil RL İndirimli Ürünü** seçip tek tıkla rezervasyon oluşturmasını sağlar (`GET /api/customer/catalog`, `POST /api/customer/reservations`).
 
 ![Müşteri Kurtarma Pazarı — Ücretsiz Dayanışma Kutuları ve İndirimli Sürpriz Paketler](docs/screenshots/06a_customer_catalog_free_boxes.png)
 
 ---
 
-### Müşteri Anonim SVG QR Biletleri (`/musteri` → `QR Kodlarım`)
+#### 3) Müşteri Anonim SVG QR Biletleri (`/musteri` → `QR Kodlarım`)
 Rezervasyon tamamlandığında sistem hem indirimli paketler (`EQ-RES-...`) hem ücretsiz dayanışma kutuları (`EQ-FREE-...`) için **gerçek taranabilir SVG QR kod (`qrcode.react`)** üretir; bütçe tasarrufu ve önlenen CO₂e canlı toplanır.
 
 ![Müşteri Uygulaması ve Gerçek SVG QR Kurtarma Biletleri](docs/screenshots/06_customer_qr_portal.png)
@@ -189,7 +164,7 @@ Rezervasyon tamamlandığında sistem hem indirimli paketler (`EQ-RES-...`) hem 
 
 ---
 
-### Kasiyer QR Doğrulama & Teslim Akışı (`/market` → `QR Doğrula`)
+#### 4) Kasiyer QR Doğrulama & Teslim Akışı (`/market` → `QR Doğrula`)
 Market panelinin üst barındaki turuncu **`QR Doğrula`** butonu (`CashierQrModal`), hem indirimli müşteri biletlerini (`EQ-RES-...`), hem ücretsiz dayanışma kutularını (`EQ-FREE-...`), hem de Faz 2B yardım kurumu teslimat kodlarını (`EQ-S...`) kişisel veri içermeden tek pencerede sorgular ve kasadan teslim eder (`POST /api/qr/lookup`, `POST /api/qr/redeem`).
 
 ![Kasiyer QR Doğrulama ve KVKK Anonim Teslim Modalı](docs/screenshots/07_cashier_qr_verification.png)
@@ -198,72 +173,71 @@ Market panelinin üst barındaki turuncu **`QR Doğrula`** butonu (`CashierQrMod
 
 ---
 
-### Ekran 1 — Risk Tahmini & RL Dinamik İndirim Masası (`/market`)
+### B. Market Yönetim & Yapay Zekâ Karar Paneli (`/market`)
+
+#### 5) Risk Tahmini & RL Dinamik İndirim Masası
 Mağaza yöneticisinin sabah açtığı ana B2B karar ekranıdır. `GET /api/dashboard/risk-recommendations` üzerinden 276 aktif partiyi risk olasılığına göre sıralar; üst barda **`QR Doğrula`** kasiyer tarayıcısı ve **`Anasayfa`** dönüşünü, her satırda Faz 1 risk çubuğu + Faz 2A.2 `MaskablePPO` indirim rozetini ve sağ koyu yeşil kartta **Faz 2B Bağış Havuzu** canlı özetini sunar.
 
-![Ekran 1 — Risk Tahmini ve RL Dinamik İndirim Masası](docs/screenshots/01_risk_pricing.png)
+![Risk Tahmini ve RL Dinamik İndirim Masası](docs/screenshots/01_risk_pricing.png)
 
 - **Tek Tıkla Human-in-the-Loop Onay:** `İndirimi uygula`, `Bağışa ayır`, `Özel %` oran belirleme ve `Geri al` aksiyonları PostgreSQL `manager_action_logs` tablosuna kalıcı olarak kaydedilir.
-- **Çok Boyutlu Filtreleme:** Üst bardan şube seçimi, kategori hapları, aksiyon filtreleri (`RL İndirim Önerili`, `Bağış / Acil`, `İzleme`, `Onaylananlar`) ve anlık metin araması birlikte çalışır.
-- **Toplu Onay Köprüsü:** Sağ koyu yeşil karttan bekleyen tüm RL indirim önerileri tek butonla (`POST /api/dashboard/actions/bulk-approve`) onaylanabilir.
+- **Çok Boyutlu Filtreleme & Toplu Onay:** Şube seçimi, kategori hapları, aksiyon filtreleri ve sağ karttan tek tıkla toplu onay (`POST /api/dashboard/actions/bulk-approve`) birlikte çalışır.
 
 ---
 
-### Açıklanabilir AI — `Neden? (AI)` TreeSHAP & Karşı-Olgusal Çekmece
+#### 6) Açıklanabilir AI — `Neden? (AI)` TreeSHAP & Karşı-Olgusal Çekmece
 Hiçbir şube müdürü gerekçesini görmediği bir yapay zekâ kararına körü körüne güvenmez. Herhangi bir üründe **`Neden? (AI)`** tıklandığında o partiye özel TreeSHAP faktörleri ve `%0` vs. önerilen indirim karşılaştırması satır içinde açılır.
 
-![Ekran 1b — Açık TreeSHAP ve Karşı-Olgusal Gerekçe Çekmecesi](docs/screenshots/01b_xai_shap_drawer.png)
+![Açık TreeSHAP ve Karşı-Olgusal Gerekçe Çekmecesi](docs/screenshots/01b_xai_shap_drawer.png)
 
 - **En Etkili 3 Risk Faktörü (TreeSHAP):** Örneğin `HAVUC` partisinde `Boyutsuz Risk İndeksi (+2.21)`, `Kalan Hafta Sonu Günü (+0.33)` ve `Kalan Stok Oranı (+0.30)` net Türkçe açıklamayla gösterilir.
 - **Karşı-Olgusal Etki (`%0` vs. `%20`):** İndirim yapılmazsa `7,8 adet` satış / `47,2 adet` fire; `%20` indirimle `10,0 adet` satış / `45,0 adet` artık (`+2,2 adet` ek satış, `+₺47,5` net değer ve `1,99 kg CO₂e` tasarrufu) yan yana sunulur.
 
 ---
 
-### Ekran 2 — Akıllı Yeniden Sipariş (Perishable Newsvendor)
+#### 7) Akıllı Yeniden Sipariş (Perishable Newsvendor)
 İsrafı rafta değil **sipariş masasında** kesen ekrandır (`GET /api/smart-reorder` ve `POST /api/smart-reorder/approve`). 6 kategori genelinde mevcut sipariş alışkanlığı ile optimum Newsvendor ($Q^*$) karşılaştırmasını ve 252 SKU-şube planını sunar.
 
-![Ekran 2 — Akıllı Yeniden Sipariş (Perishable Newsvendor)](docs/screenshots/02_smart_reorder.png)
+![Akıllı Yeniden Sipariş (Perishable Newsvendor)](docs/screenshots/02_smart_reorder.png)
 
-- **Kategori Karşılaştırma Grafiği & Tasarruf Dağılımı:** Özellikle yüksek karbon ve maliyetli *Et & Tavuk* (`-13,0%`, `₺314.440/ay`) ve *Süt & Süt Ürünleri* (`-8,3%`, `₺62.925/ay`) fırsatlarını anında öne çıkarır.
+- **Kategori Tasarruf Dağılımı:** Yüksek karbon ve maliyetli *Et & Tavuk* (`-13,0%`, `₺314.440/ay`) ve *Süt & Süt Ürünleri* (`-8,3%`, `₺62.925/ay`) fırsatlarını anında öne çıkarır.
 - **Koli Kısıtlı & Şeffaf Plan:** Her satırda mevcut ortalama, önerilen $Q^*$, `ROP`, geçmiş fire yüzdesi ve bilgi (`i`) ikonuyla Newsvendor kritik fraktil gerekçesi yer alır.
-- **Tekil veya Toplu Onay:** Filtrelenen tüm şube/kategori planı tek tıkla onaylanabilir.
 
 ---
 
-### Ekran 3 — 60 Günlük Kapalı Döngü Digital Twin, Drift & Retrain Kanıtı
+#### 8) 60 Günlük Kapalı Döngü Digital Twin, Drift & Retrain Kanıtı
 Yönetim ve jüri için tüm sistemin 60 gün boyunca gerçek stok ve talep şokları altında nasıl davrandığını kanıtlayan canlı laboratuvar ekranıdır (`GET /api/twin/state`, `POST /api/twin/next-day`, `GET /api/twin/retrain-report`, `POST /api/twin/retrain`).
 
-![Ekran 3 — 60 Günlük Digital Twin, Performative Drift ve Retrain Kanıtı](docs/screenshots/03_digital_twin.png)
+![60 Günlük Digital Twin, Performative Drift ve Retrain Kanıtı](docs/screenshots/03_digital_twin.png)
 
 - **Hazır 60G Koşu + Canlı Adım-Adım Mod:** İlk açılışta sıfır bekleme ile 60 günlük CRN sonuçları yüklenir; **Canlı Adım-Adım Mod**'a geçip `+1 Gün İlerlet` / `+7 Gün İlerlet` ile gerçek `MaskablePPO` motoru gün gün koşturulabilir (`0 negatif stok`).
-- **4 Zaman Serisi Grafiği:** Kümülatif fire adedi, sosyal-ekonomik değer (`₺`), önlenen karbon salımı (`ton CO₂e`) ve günlük stockout (`%`) 3 senaryo için yan yana izlenir.
-- **Performative Drift & Kapalı Döngü Retrain Kartı:** Haftalık PSI/PR-AUC tablosunun üzerinde statik `hurdle_v1` → adaptif `hurdle_v2_adapted` geçişinin Brier (`-%27.5`), WAPE (`-52.65 puan`) ve kalibrasyon sapması (`%28.6 → %6.7`) toparlanması canlı olarak sergilenir ve tek tıkla yeniden tetiklenebilir.
+- **Performative Drift & Kapalı Döngü Retrain Kartı:** Haftalık PSI/PR-AUC tablosunun üzerinde statik `hurdle_v1` → adaptif `hurdle_v2_adapted` geçişinin Brier (`-%27.5`), WAPE (`-52.65 puan`) ve kalibrasyon sapması (`%28.6 → %6.7`) toparlanması canlı olarak sergilenir.
 
 ---
 
-### Ekran 4 — Bilimsel Kanıtlar & ESG Karbon Etki Paneli
+#### 9) Bilimsel Kanıtlar & ESG Karbon Etki Paneli
 Tüm bilimsel ablasyonların, istatistiksel anlamlılık testlerinin ve yaşam döngüsü karbon (LCA) eşdeğerliklerinin tek sayfada toplandığı jüri rapor ekranıdır (`GET /api/reports/overview`).
 
-![Ekran 4 — Bilimsel Kanıtlar ve ESG Karbon Etki Paneli](docs/screenshots/04_reports_esg.png)
+![Bilimsel Kanıtlar ve ESG Karbon Etki Paneli](docs/screenshots/04_reports_esg.png)
 
 - **Hurdle vs. Tweedie & Global TreeSHAP Top-10:** İki aşamalı Hurdle modelinin tek aşamalı Tweedie benchmark'ına üstünlüğü ve 5.000 test gözlemi üzerindeki global özellik katkıları yan yana gösterilir.
-- **6 Politikalı RL Yarışı & Stres Sekmeleri:** `Temel (DTE 4→2)`, `Stres: DTE=0 Tam Pencere` ve `Stres: Yamyamlaşma %15` sekmeleri arasında geçiş yapılabilir; eşleştirilmiş t-testi p-değerleri ve `0 monotonluk ihlali` rozeti vurgulanır.
-- **ESG Karbon Eşdeğerliği (Poore & Nemecek / FAO / US EPA):** `53,4 ton` önlenebilir CO₂e'nin `314.289 km` binek araç sürüşüne ve `2.454 yetişkin ağaç/yıl` emilimine karşılık geldiği 6 kategorilik dağılımla görselleştirilir.
+- **6 Politikalı RL Yarışı & ESG Eşdeğerliği:** `Temel (DTE 4→2)`, `Stres: DTE=0` ve `Stres: Yamyamlaşma %15` sekmeleri ile `53,4 ton` önlenebilir CO₂e'nin `314.289 km` araç sürüşü ve `2.454 ağaç/yıl` karşılığı görselleştirilir.
 
 ---
 
-### Ekran 5 & Rol Modu — Faz 2B Bağış Havuzu & İstanbul Teslimat Haritası
+### C. Sosyal Yardım Haritası & dMRV Karbon Sertifikasyonu
+
+#### 10) Faz 2B — Bağış Havuzu & İstanbul Teslimat Haritası
 Üst bardaki **Rol Değiştirici** (`Yönetim & Jüri` | `Market Yöneticisi` | `Kurum Önizleme`) veya `Bağış & Harita (Faz 2B)` sekmesiyle açılan canlı eşleştirme ekranıdır (`GET /api/donations/overview`, `POST /api/donations/run-matching`, `POST /api/donations/confirm`).
 
-![Ekran 5 — Faz 2B İstanbul Teslimat Haritası ve Kurum Kartları](docs/screenshots/05_partner_donation_preview.png)
+![Faz 2B İstanbul Teslimat Haritası ve Kurum Kartları](docs/screenshots/05_partner_donation_preview.png)
 
 - **Canlı Leaflet + OpenStreetMap Haritası:** 3 EQUORA şubesi (`M1–M3`), 14 İstanbul yardım kuruluşu (`GB`, `AŞ`, `OY`, `BR`) ve kesikli/düz teslimat akış rotaları tek haritada etkileşimli popup'larla gösterilir.
 - **Kurum Bazlı Teslimat Kartları & Onay Kodu:** Her kurumda günlük kapasite doluluk çubuğu, `+4°C Soğuk Zincir` rozeti, atanan ürün listesi ve tek tıkla PostgreSQL'e kaydedilen **`Teslimatı Onayla` → `Onaylandı ✓ · Kod: EQ-...`** akışı yer alır.
-- **Adalet & Kısıt Kanıtı:** `2.479 paket`, `3.685 öğün`, `2.28 km` ortalama mesafe, `0.299` Gini (`Naive 0.803`'e karşı `-0.50` iyileşme) ve `0` kapasite/soğuk zincir ihlali canlı tablo olarak sunulur.
 
 ---
 
-### Faz 3D — dMRV Karbon Tasarruf Sertifikası & Denetim Merkezi (`/market`)
+#### 11) Faz 3D — dMRV Karbon Tasarruf Sertifikası & Denetim Merkezi (`/market`)
 `AI & ESG Raporları` sekmesinin alt bölümünde yer alan **dMRV Karbon Sertifikası & Denetim Merkezi** (`CarbonCertificatesSection`), yalnızca gerçekleşmiş teslimatları (`CONFIRMED`/`DISPATCHED` bağışlar ve `PICKED_UP` QR alımları) **Net Karbon Muhasebesi** (`Brüt LCA − Lojistik Emisyon`) ve **Çifte Sayım Kilidi** ile kriptografik sertifikaya dönüştürür (`GET /api/certificates/eligible`, `POST /api/certificates/issue`).
 
 ![Faz 3D — dMRV Karbon Sertifikası ve Kesilmiş Sertifikalar Arşivi](docs/screenshots/08_dmrv_carbon_certificates.png)
@@ -272,14 +246,14 @@ Tüm bilimsel ablasyonların, istatistiksel anlamlılık testlerinin ve yaşam d
 
 ---
 
-### Resmi A4 Yazdırılabilir / PDF Karbon Tasarruf Sertifikası (`CarbonCertificateModal`)
+#### 12) Resmi A4 Yazdırılabilir / PDF Karbon Tasarruf Sertifikası (`CarbonCertificateModal`)
 Arşivden **`Belge / PDF`** açıldığında `@media print` uyumlu resmi A4 sertifika önizlemesi gelir; fayda sahibi birim, net önlenen CO₂e (`1,244 ton`), nakliye emisyon düşümü (`-1,40 kg`), 6 kategorilik LCA dökümü, teslim alan kurum + GVK Md. 40/10 kodları, `SHA-256` mühür ve **canlı doğrulama QR kodu** tek sayfada sunulur.
 
 ![Resmi A4 Yazdırılabilir dMRV Karbon Tasarruf Sertifikası](docs/screenshots/08b_carbon_certificate_a4.png)
 
 ---
 
-### Herkese Açık Bağımsız SHA-256 Doğrulama Portalı (`/dogrula/{cert_no}`)
+#### 13) Herkese Açık Bağımsız SHA-256 Doğrulama Portalı (`/dogrula/{cert_no}`)
 Sertifika üzerindeki QR kod tarandığında veya `/dogrula/EQ-CO2-...` bağlantısı açıldığında bağımsız denetçiler ve paydaşlar giriş yapmadan canlı kriptografik bütünlük kontrolü yapabilir (`GET /api/certificates/verify/{cert_no}`).
 
 ![Herkese Açık SHA-256 Karbon Sertifikası Doğrulama Portalı](docs/screenshots/09_public_certificate_verify.png)
@@ -288,7 +262,48 @@ Sertifika üzerindeki QR kod tarandığında veya `/dogrula/EQ-CO2-...` bağlant
 
 ---
 
-## 5. Doğrulanmış Deney Sonuçları (Jüri Özeti)
+## 3. Arka Plandaki 7 Yapay Zekâ ve Optimizasyon Katmanı
+
+EQUORA, tek bir kara-kutu tahmin modeli yerine birbiriyle konuşan **7 bilimsel yapay zekâ, optimizasyon ve denetlenebilir etki katmanı** üzerine kuruludur:
+
+### 3.1. Faz 1 & 1.5 — İki Aşamalı Hurdle ML (`EquoraHurdleModel`) vs. Tweedie (`p* = 1.4`)
+- **Ne Sorar?** *"Bu ürün partisi SKT günü geldiğinde çöpe kalacak mı ($\hat{p}$), kalırsa kaç adet kalacak ($\hat{q}$)?"*
+- **Nasıl Çalışır?** Kapanmış partilerin yarısı `0` fire verirken diğer yarısı sağa çarpık pozitif tam sayılar üretir (*zero-inflated* dağılım). EQUORA, tekil regresyon yanlılığını önlemek için **Aşama 1 (`LGBMClassifier`)** + **Aşama 2 (`log1p_l2` koşullu `LGBMRegressor` + Duan Smearing)** kullanır; karar eşiğini ($\theta^* = 0.54$, parti bazlı $\theta^*_{\text{batch}} = 0.69$) asimetrik finansal maliyetle optimize eder.
+- **Kanıtlanan Etki:** Out-of-Time testte `ROC-AUC 0.8496`, `PR-AUC 0.9061`, birleşik `WAPE %57.64` (Tweedie `p*=1.4`: `0.8590 PR-AUC`, `%57.89 WAPE`), **48 saat kala %97.56 TL erken yakalama** ve **53.4 ton önlenebilir CO₂e**.
+
+### 3.2. Açıklanabilir Yapay Zekâ (`TreeSHAP + Karşı-Olgusal Gerekçe`)
+- **Ne Sorar?** *"Model bu ürüne neden yüksek risk dedi ve %20 indirim yapmazsak ne kaybederiz?"*
+- **Nasıl Çalışır?** Ekstra bağımlılık gerektirmeden LightGBM'in yerel C++ `pred_contrib=True` motoruyla 27 özelliğin kesin Shapley katkısını milisaniyeler içinde hesaplar ve her parti için `%0 İndirim (Bekleme)` vs. `Önerilen İndirim (d*)` karşı-olgusal (counterfactual) satış/fire/TL/CO₂ farkını Türkçe gerekçeye çevirir.
+- **Kanıtlanan Etki:** 50 rastgele satırda TreeSHAP toplamsallık aksiyomu ($\phi_0 + \sum \phi_j = \text{raw score}$) `< 1e-4` hata sınırıyla otomatik `pytest` altında doğrulanır.
+
+### 3.3. Faz 2A.2 — Dinamik Fiyatlama RL Ajanı (`MaskablePPO`)
+- **Ne Sorar?** *"Riskli bir partide DTE 4→2 penceresinde her gün hangi indirim kademesini (`%0..%50`) seçmeliyim?"*
+- **Nasıl Çalışır?** `21` boyutlu normalize durum vektörü (FEFO kuyruğu, Faz 1 $\hat{p}/\hat{q}$, satış hızı, elastikiyet, karbon gölge fiyatı) üzerinde aksiyon maskeli **MaskablePPO** eğitilir. Monoton indirim maskesi ($d_t \ge d_{t-1}$) fiyat itibarını korur; çıkar çatışmasız ödül fonksiyonu market kârı, `%8` EQUORA komisyonu ve `2.50 TL/kg` karbon değerini dengeler.
+- **Kanıtlanan Etki:** 1.805 Out-of-Time test bölümünde **₺3.524.760** sosyal-ekonomik değer (`p < 0.001`), **-%16.9** fire azalımı (`p = 2.9e-81`), **22.9 ton CO₂e** tasarrufu ve temel + stres testlerinde (`DTE=0`, `%15` yamyamlaşma) **0 monotonluk ihlali**.
+
+### 3.4. Akıllı Yeniden Sipariş (`Perishable Newsvendor`)
+- **Ne Sorar?** *"Hangi şubede hangi üründen kaç koli sipariş verirsek hem çöpü kaynağında keseriz hem yok satmayız?"*
+- **Nasıl Çalışır?** Faz 2A.2'den ölçülen kategori bazlı RL kurtarma oranlarını ($\gamma_{\text{RL}}$) aşırı sipariş maliyetine geri besleyen **Perishable Newsvendor** kritik fraktil modeli her şube-ürün için optimum sipariş ($Q^*$) ve yeniden sipariş noktasını (`ROP`) ilgili kategorinin koli katına (`case_pack`) ve `[0.65x, 1.20x]` bandına sığdırarak hesaplar.
+- **Kanıtlanan Etki:** 252 SKU-şube çiftinde ortalama **-%8.47** sipariş kalibrasyonu ile aylık **4.409 adet** önlenen fire, **₺491.536** tasarruf ve **23.6 ton CO₂e** azaltımı.
+
+### 3.5. 60 Günlük Digital Twin & Kapalı Döngü Retrain (`Performative Shift`)
+- **Ne Sorar?** *"Fiyatlama + Akıllı Sipariş birlikte 60 gün gerçek markette çalışırsa stockout ne olur ve model kendi başarısından dolayı drift yaşar mı?"*
+- **Nasıl Çalışır?** Ortak Rastgele Sayılar (**CRN**) altında `BASELINE_NO_ACTION`, `EQUORA_PRICING_ONLY` ve `EQUORA_FULL` paralel yarıştırılır. `EQUORA_FULL` fire oranını `%61 → %35.9`'a çektiğinde statik `hurdle_v1` modelinde **Performative Shift** oluşur; `DriftMonitor` bunu haftalık PSI/PR-AUC ile yakalar ve `ClosedLoopRetrainer`, Gün `1..30` yeni rejim verisini (`ağırlık=1.00`) tarihsel eğitimle (`ağırlık=0.30`) harmanlayarak `models/hurdle_v2_adapted/` modelini eğitir.
+- **Kanıtlanan Etki:** 60 günde **-%51.15 fire**, **75.2 ton CO₂e**, **+₺758.431** sosyal-ekonomik artış (`%2.67` stockout, `0` negatif stok); Gün `31..60` Out-of-Time penceresinde Retrain sonrası **Brier -%27.51**, **ECE -%68.38** ve **WAPE -52.65 puan** toparlanma.
+
+### 3.6. Faz 2B — Coğrafi & Adil Yardım Kuruluşu Eşleştirme (`FairDonationMatcher` — MILP)
+- **Ne Sorar?** *"İndirim penceresi sonunda elde kalacak paketleri hangi gıda bankası, aşevi, öğrenci yurdu ve barınaklara nasıl atarsak hem soğuk zincir/mesafe/kapasite kısıtlarını %100 korur hem adil dağıtırız?"*
+- **Nasıl Çalışır?** `scipy.optimize.milp` ile 3 İstanbul şubesi (Kadıköy, Beşiktaş, Üsküdar) ile çevre ilçelerdeki **14 yardım kuruluşu** arasında Haversine mesafesi (`+4°C` soğuk zincir `<= 8 km`, standart `<= 15 km`), günlük kapasite, kategori uyumu, aciliyet (`DTE=0`) ve son 7 günlük alım adaleti (Gini) altında tamsayılı optimizasyon çözer; her atama için `EQ-S...` teslimat kodu üretir.
+- **Kanıtlanan Etki:** **239/239 parti (`2.479` paket, `%100` kapsama)**, **3.685 öğün**, **12.9 ton CO₂e**, `14/14` kuruma adil erişim; Naive "En Yakına Yığ" yaklaşımına göre günlük Gini **`0.8028 → 0.2987`**, 7 günlük Gini **`0.5295 → 0.2390`**, kapasite aşımı `3 kurum / 1.709 fazla paket → 0` ve ortalama `2.28 km` teslimat mesafesi.
+
+### 3.7. Faz 3C & 3D — İki Taraflı KVKK Anonim QR & dMRV Karbon Tasarruf Sertifikası (`SHA-256`)
+- **Ne Sorar?** *"Tüketiciler kimlik paylaşmadan indirimli veya ücretsiz (`₺0`) son saat kutularını nasıl teslim alır ve gerçekleşen gıda kurtarma etkisi çifte sayım olmadan kriptografik karbon sertifikasına nasıl dönüşür?"*
+- **Nasıl Çalışır?** `CustomerQrService`, RL indirimli sürpriz paketler (`EQ-RES-...`) ile bağış havuzundan ayrılan günlük limitli ücretsiz dayanışma kutuları (`EQ-FREE-...`, `₺0`) için anlık stok senkronlu SVG QR biletleri üretir; kasiyer tek ekrandan hem müşteri hem kurum (`EQ-S...`) kodlarını doğrular (`409 Conflict` çift okutma koruması). `CarbonCertificateService` ise yalnızca **gerçekleşmiş teslimatları** (`CONFIRMED`/`DISPATCHED` bağışlar ve `PICKED_UP` QR alımları) **Net Karbon Muhasebesi** (`Brüt LCA − Nakliye Emisyonu`), `UNIQUE (source_type, source_ref_id)` çifte sayım kilidi ve kanonik `SHA-256` mühürle resmi A4 PDF + JSON/CSV denetim paketine dönüştürür.
+- **Kanıtlanan Etki:** 0 kişisel veri (PII), çift kullanıma karşı `409 Conflict` kilidi, çifte karbon sayımına karşı veritabanı düzeyinde `UNIQUE` kilidi ve `/dogrula/{cert_no}` adresinden herkese açık canlı `SHA-256` bütünlük doğrulaması (`pytest` altında doğrulanır).
+
+---
+
+## 4. Doğrulanmış Deney Sonuçları (Jüri Özeti)
 
 <details open>
 <summary><strong>1) Faz 1 & 1.5 — Hurdle (log1p_l2 + Duan) vs. Tweedie (p* = 1.4)</strong></summary>
@@ -357,6 +372,52 @@ Sertifika üzerindeki QR kod tarandığında veya `/dogrula/EQ-CO2-...` bağlant
 | **Ortalama Mesafe · Öğün · CO₂e** | 0.89 km | **2.28 km · 3.685 öğün · 12.9 t CO₂e** | Dengeli rota |
 
 </details>
+
+---
+
+## 5. Sistem Mimarisi — Katman Katman İşleyiş
+
+```mermaid
+flowchart TB
+    DB["PostgreSQL equora_db (products & stock_movements)"] --> DP["Veri Katmani: Polars LazyFrame + FEFO Kuyrugu"]
+    DP --> ML["Faz 1 & 1.5: EquoraHurdleModel + TreeSHAP"]
+    ML --> RL["Faz 2A.2: MaskablePPO Dinamik Fiyatlama (21-dim)"]
+    RL --> SR["Faz 2: Perishable Newsvendor Akilli Siparis"]
+    RL --> DM["Faz 2B: FairDonationMatcher MILP (14 Istanbul Kurumu)"]
+    ML --> DT["Faz 2: 60G CRN Digital Twin + DriftMonitor"]
+    RL --> DT
+    SR --> DT
+    DT --> MLOps["Faz 3B: ClosedLoopRetrainer (hurdle_v2_adapted)"]
+    ML --> API["Faz 3A: FastAPI REST API (PG-First + Parquet Fallback)"]
+    RL --> API
+    SR --> API
+    DM --> API
+    DT --> API
+    MLOps --> API
+    API --> QR["Faz 3C: CustomerQrService (KVKK Anonim QR + Stok Senkronu)"]
+    API --> CERT["Faz 3D: CarbonCertificateService (dMRV + SHA-256 + Cifte Sayim Kilidi)"]
+    API --> UI_M["/market: B2B Market Paneli + Kasiyer QR + A4 Sertifika"]
+    QR --> UI_C["/ ve /musteri: Anasayfa Vitrini + Anonim SVG QR + Ucretsiz Kutu"]
+    QR --> UI_M
+    CERT --> UI_M
+    CERT --> UI_V["/dogrula/EQ-CO2-...: Herkese Acik SHA-256 Dogrulama + JSON/CSV"]
+```
+
+### Katman Sorumlulukları
+
+| Modül / Klasör | Ana Sınıf / Dosya | Sorumluluk |
+| :--- | :--- | :--- |
+| `src/data_pipeline/` | `FefoInventorySimulator`, `db_loader.py` | 3 şube × 84 SKU gerçekçi FEFO stok hareketleri ve PostgreSQL yükleme |
+| `src/ml_pipeline/` | `EquoraHurdleModel`, `TweedieWasteBenchmark`, `CO2ImpactCalculator` | Sızıntısız 27-özellik Polars pipeline, Hurdle vs Tweedie, ekonomik eşik ve LCA CO₂ |
+| `src/explainability/` | `EquoraShapExplainer`, `DiscountDecisionExplainer` | LightGBM C++ TreeSHAP ve karşı-olgusal Türkçe karar gerekçesi üretimi |
+| `src/rl_pricing/` | `EquoraDiscountEnv`, `MaskablePPO`, `RLPolicyEvaluator` | 21-boyutlu Gymnasium ortamı, monoton maskeli RL eğitimi ve 6'lı politika yarışı |
+| `src/inventory_opt/` | `SmartReorderOptimizer` | RL kurtarma oranlı Perishable Newsvendor sipariş ve ROP optimizasyonu |
+| `src/donation_matching/` | `DonationCatalogManager`, `FairDonationMatcher` | 3 şube × 14 İstanbul kurumu, Haversine + `scipy.optimize.milp` adil eşleştirme |
+| `src/digital_twin/` | `EquoraDigitalTwin`, `DriftMonitor`, `ClosedLoopRetrainer` | 60G CRN kapalı döngü ikiz, haftalık PSI/PR-AUC drift ve adaptif retrain |
+| `src/api/` | `EquoraDataRepository`, `CustomerQrService`, `CarbonCertificateService`, `main.py` | Saf Polars 27 REST endpoint, `manager_action_logs`, `donation_allocations`, `qr_reservations`, `carbon_certificates` |
+| `frontend/` | `LandingHomePage`, `CustomerPortalPage`, `CashierQrModal`, `CarbonCertificateModal`, `CertificateVerifyPage` | 4 yüzeyli web uygulaması (`/`, `/musteri`, `/market`, `/dogrula`), A4 PDF sertifika, `qrcode.react`, Recharts ve Leaflet haritası |
+
+> **Dayanıklılık (PostgreSQL-First + Otomatik Parquet Fallback):** Backend öncelikle yerel PostgreSQL `equora_db` veritabanına bağlanır ve yönetici onaylarını `manager_action_logs` tablosuna yazar. PostgreSQL kapalıysa sunucu çökmeden otomatik olarak `data/` altındaki Parquet dosyalarına ve yerel JSON aksiyon günlüğüne geçerek aktif veri kaynağını üst barda şeffafça gösterir.
 
 ---
 
