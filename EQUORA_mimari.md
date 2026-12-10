@@ -78,7 +78,7 @@ $$
 
 **Değişkenler:**
 
-* $\hat{p}_{b,t}$: Parti $b$'nin $t$ günü itibarıyla fire verme olasılığı ($0 \le \hat{p}_{b,t} \le 1$).
+* $`\hat{p}_{b,t}`$: Parti $b$'nin $t$ günü itibarıyla fire verme olasılığı ($`0 \le \hat{p}_{b,t} \le 1`$).
 
 * $W_b$: Parti $b$'nin SKT sonunda gerçekleşen gerçek fire adedi (`WASTE`).
 
@@ -104,7 +104,7 @@ $$
 
 ### Birleşik Beklenen Fire Tahmini
 
-İki modelin çıktısı birleştirilerek partinin beklenen fire adedi elde edilir; ayrıca $\hat{p}_{b,t}$ ve $\hat{q}_{b,t}$ değerleri Faz 2'deki RL ajanına ayrı ayrı sinyal olarak beslenir:
+İki modelin çıktısı birleştirilerek partinin beklenen fire adedi elde edilir; ayrıca $`\hat{p}_{b,t}`$ ve $`\hat{q}_{b,t}`$ değerleri Faz 2'deki RL ajanına ayrı ayrı sinyal olarak beslenir:
 
 $$
 \hat{W}_{b,t} = \hat{p}_{b,t} \times \hat{q}_{b,t}
@@ -118,7 +118,7 @@ $$
 
 * $\hat{q}_{b,t}$: Aşama 2 modelinden gelen koşullu fire miktarı tahmini.
 
-> **Alternatif Kıyaslama (Benchmark):** Hurdle mimarisine ek olarak, sıfır yığılmasını tek dağılımda modelleyebilen **Tweedie Kayıp Fonksiyonlu (**$1 < p < 2$**)** tekil bir LightGBM modeli de kıyaslama (ablation) amacıyla test edilecektir.
+> **Alternatif Kıyaslama (Benchmark):** Hurdle mimarisine ek olarak, sıfır yığılmasını tek dağılımda modelleyebilen **Tweedie Kayıp Fonksiyonlu** ($1 < p < 2$) tekil bir LightGBM modeli de kıyaslama (ablation) amacıyla test edilecektir.
 
 ## 4. Alan Bilgisine Dayalı Özellik Mühendisliği (Feature Engineering)
 
@@ -154,7 +154,7 @@ $$
 
 ### 4.3. Hareketli Satış Hızı (Rolling Sales Velocity)
 
-Ürün ve mağaza bazında son $w$ günlük ortalama satış hızını ($w \in \{3, 7, 14\}$ gün) ölçer:
+Ürün ve mağaza bazında son $w$ günlük ortalama satış hızını ($`w \in \{3, 7, 14\}`$ gün) ölçer:
 
 $$
 v^{(w)}_{s,u,t} = \frac{1}{w} \sum_{j=0}^{w-1} S_{s,u,t-j}
@@ -234,13 +234,11 @@ Zaman serisi ve envanter verilerinde klasik rastgele bölme (`train_test_split`)
 
 1. **Sağdan Sansürleme (Right-Censoring) Filtresi:**
    Veri setindeki son simülasyon tarihi $T_{\max}$ olmak üzere, yalnızca yaşam döngüsü tamamen kapanmış partiler eğitim ve test setine alınır:
-   
 
-   $$
+   ```math
    T_b < T_{\max}
-   $$
+   ```
 
-   
    **Değişkenler:**
 
    * $T_b$: Parti $b$'nin son tüketim tarihi (`expiry_date`).
@@ -250,7 +248,7 @@ Zaman serisi ve envanter verilerinde klasik rastgele bölme (`train_test_split`)
    $T_b \ge T_{\max}$ koşulundaki aktif partiler eğitimden dışlanır ve **canlı risk tahmini (inference)** seti olarak kullanılır.
 
 2. **Parti Bazlı Zamansal Bölme (Group-Temporal Split):**
-   Aynı partiye ait farklı gün kesitleri asla hem eğitim hem test setine bölünmez. Kapanmış partiler giriş tarihine göre sıralanır: ilk $\%75$'lik dönem eğitim (train), sonraki $\%10$'luk dönem doğrulama (validation / eşik optimizasyonu), son $\%15$'lik dönem test (out-of-time test) seti olarak ayrılır.
+   Aynı partiye ait farklı gün kesitleri asla hem eğitim hem test setine bölünmez. Kapanmış partiler giriş tarihine göre sıralanır: ilk **%75**'lik dönem eğitim (train), sonraki **%10**'luk dönem doğrulama (validation / eşik optimizasyonu), son **%15**'lik dönem test (out-of-time test) seti olarak ayrılır.
 
 3. **İndirim Sızıntısı (Discount Leakage) Koruması:**
    Tahmin anında ($t$ günü) simülatörün o gün uyguladığı acil indirim oranı özelliğe doğrudan verilmez; yalnızca geçmiş günlerin indirim ortalaması kullanılır.
@@ -285,14 +283,14 @@ $$
 
 ### EQUORA Aksiyon Fazlarına Yönlendirme (Faz 2 RL Girdisi)
 
-ML modelinin ürettiği $\hat{p}_{b,t}$, $\hat{q}_{b,t}$ ve $\text{DTE}_{b,t}$ çıktıları partiyi aşağıdaki karar fazlarına yönlendirir:
+ML modelinin ürettiği $`\hat{p}_{b,t}`$, $`\hat{q}_{b,t}`$ ve $`\text{DTE}_{b,t}`$ çıktıları partiyi aşağıdaki karar fazlarına yönlendirir:
 
-| Koşul | Atanan Faz | Operasyonel Aksiyon | 
-| ----- | ----- | ----- | 
-| $\hat{p}_{b,t} < \theta^*$ | `HOLD` | Normal raf satışına devam edilir. | 
-| $\hat{p}_{b,t} \ge \theta^*$ ve $2 \le \text{DTE}_{b,t} \le 4$ | `DYNAMIC_DISCOUNT` | Dinamik indirim uygulanır (kâr kurtarma + EQUORA komisyonu). | 
-| $\hat{p}_{b,t} \ge \theta^*$ ve $\text{DTE}_{b,t} = 1$ | `SOCIAL_AID` | RL ajanı ürünü en yakın ve en uygun ihtiyaç sahibine (anonim QR) atar. | 
-| $\hat{p}_{b,t} \ge \theta^*$ ve $\text{DTE}_{b,t} = 0$ | `URGENT_BULK` | Toplu acil kurtarma (aşevi, KYK yurdu veya barınak yönlendirmesi). | 
+| Koşul | Atanan Faz | Operasyonel Aksiyon |
+| ----- | ----- | ----- |
+| $`\hat{p}_{b,t} < \theta^*`$ | `HOLD` | Normal raf satışına devam edilir. |
+| $`\hat{p}_{b,t} \ge \theta^*`$ ve $`2 \le \text{DTE}_{b,t} \le 4`$ | `DYNAMIC_DISCOUNT` | Dinamik indirim uygulanır (kâr kurtarma + EQUORA komisyonu). |
+| $`\hat{p}_{b,t} \ge \theta^*`$ ve $`\text{DTE}_{b,t} = 1`$ | `SOCIAL_AID` | RL ajanı ürünü en yakın ve en uygun ihtiyaç sahibine (anonim QR) atar. |
+| $`\hat{p}_{b,t} \ge \theta^*`$ ve $`\text{DTE}_{b,t} = 0`$ | `URGENT_BULK` | Toplu acil kurtarma (aşevi, KYK yurdu veya barınak yönlendirmesi). |
 
 ## 7. Değerlendirme Metrikleri
 
@@ -303,13 +301,11 @@ Modelin başarısı hem teknik doğruluk hem de iş/ESG etkisi açısından öl�
   * *Aşama 1 (Sınıflandırma):* PR-AUC, ROC-AUC ve özellikle $\text{DTE} = 2$ (48 saat kala) seviyesindeki **Recall** ve **Precision**.
 
   * *Aşama 2 (Regresyon):* Gerçek fire adedi üzerinden MAE, RMSE ve toplam hacim sapması (WAPE):
-    
 
-    $$
-    \text{WAPE} = \frac{\sum_{i=1}^{N} \vert{}W_i - \hat{W}_i\vert{}}{\sum_{i=1}^{N} W_i}
-    $$
+    ```math
+    \text{WAPE} = \frac{\sum_{i=1}^{N} \left|W_i - \hat{W}_i\right|}{\sum_{i=1}^{N} W_i}
+    ```
 
-    
     **Değişkenler:**
 
     * $\text{WAPE}$: Ağırlıklı Mutlak Yüzde Hata (Weighted Absolute Percentage Error).
@@ -336,11 +332,13 @@ Faz 1 temel Hurdle mimarisi aşağıdaki bilimsel doğrulama ve iyileştirme kat
 
 1. **Koşullu Regresör Hedef/Kayıp Ablasyonu (`log1p_l2` + Duan Smearing):**
    Sağa çarpık pozitif fire dağılımlarında ($W_b > 0$) `raw_l2`, `log1p_l2`, `raw_l1` ve `poisson` adayları Validation WAPE üzerinde yarıştırılmıştır. `log1p_l2` stratejisi en düşük Validation WAPE'yi üretmiştir. Log-uzayından adet uzayına dönüşte Jensen eşitsizliği yanlılığını gidermek için **Duan Smearing** düzeltmesi uygulanır:
-   $$
+
+   ```math
    \hat{q}_{b,t} = \text{clip}\!\Big(\exp(\hat{z}_{b,t}) \cdot \hat{\phi}_{\text{Duan}} - 1,\; 0,\; I_{b,t}\Big), \quad \hat{\phi}_{\text{Duan}} = \frac{1}{n_+}\sum_{i=1}^{n_+} \exp\!\big(\log(1+W_i) - \hat{z}_i\big)
-   $$
-2. **Hurdle vs. Tek Aşamalı Tweedie ($p^* = 1.4$) Kıyaslaması:**
-   `variance_power` $\in \{1.2, 1.4, 1.6, 1.8\}$ taramasında en iyi Tweedie modeli $p^* = 1.4$ ile Test WAPE `%57.89` ve PR-AUC `0.8590` verirken, EQUORA İki Aşamalı Hurdle modeli Test WAPE `%57.64` ve PR-AUC `0.9061` ile her iki eksende üstünlük sağlamıştır.
+   ```
+
+2. **Hurdle vs. Tek Aşamalı Tweedie ($`p^* = 1.4`$) Kıyaslaması:**
+   `variance_power` $`\in \{1.2, 1.4, 1.6, 1.8\}`$ taramasında en iyi Tweedie modeli $p^* = 1.4$ ile Test WAPE `%57.89` ve PR-AUC `0.8590` verirken, EQUORA İki Aşamalı Hurdle modeli Test WAPE `%57.64` ve PR-AUC `0.9061` ile her iki eksende üstünlük sağlamıştır.
 3. **Sızıntısız Olasılık Kalibrasyonu:**
    Validation seti `batch_id` bazında kronolojik iki yarıya (`val_cal`, `val_check`) bölünerek Isotonic/Sigmoid kalibratör yalnızca `val_check` Brier Score'u iyileştirirse aktif edilir.
 4. **Yerleşik C++ TreeSHAP (`pred_contrib=True`):**
@@ -350,7 +348,7 @@ Faz 1 temel Hurdle mimarisi aşağıdaki bilimsel doğrulama ve iyileştirme kat
 
 ## 9. Faz 2A.2 — RL Dinamik İndirim MDP Formülasyonu
 
-Eşik üstü riskli partiler için indirim zamanlaması ve derinliği ($d_t \in \{0\%, 10\%, 20\%, 30\%, 40\%, 50\%\}$), `21` boyutlu normalize durum uzayına sahip bir **Markov Karar Süreci (MDP)** olarak modellenmiştir (`EquoraDiscountEnv`):
+Eşik üstü riskli partiler için indirim zamanlaması ve derinliği ($`d_t \in \{0\%, 10\%, 20\%, 30\%, 40\%, 50\%\}`$), `21` boyutlu normalize durum uzayına sahip bir **Markov Karar Süreci (MDP)** olarak modellenmiştir (`EquoraDiscountEnv`):
 
 * **Durum Vektörü ($\mathbf{s}_t \in [0, 1]^{21}$):** Kalan stok oranı, efektif FEFO stoğu, ön kuyruk payı, kalan gün ($\text{DTE}$), raf ömrü oranı, Faz 1 Hurdle sinyalleri ($\hat{p}, \hat{q}/I, \rho$), satış hızı & ivme, birim fiyat, kategori elastikiyeti, önceki indirim $d_{t-1}$, takvim özellikleri, kalan pencere adımı, stok eritme kapasitesi ve birim $\text{CO}_2$ gölge fiyat oranı.
 * **Monoton Aksiyon Maskesi (`MaskablePPO`):** Perakende fiyat itibarını korumak için bir partiye indirim uygulandıktan sonra fiyat geri yükseltilemez ($d_t \ge d_{t-1}$) ve $\hat{p} < \theta^*$ iken indirim kapısı kapalı tutulur; tüm deneylerde **0 monotonluk ihlali** garanti edilir.
@@ -396,12 +394,14 @@ Fiyatlama ve sipariş kararlarının birbirini beslediği kapalı döngü etkisi
 İndirim sonrası elde kalacak artık stoğun (veya yöneticilerce doğrudan bağışa ayrılan partilerin) **3 İstanbul şubesinden** (Kadıköy, Beşiktaş, Üsküdar) çevre ilçelerdeki **14 yardım kuruluşuna** (5 Gıda Bankası, 4 Aşevi, 3 Öğrenci Yurdu, 2 Barınak) atanması, `scipy.optimize.milp` ile kısıtlı bir tamsayılı doğrusal programlama problemi olarak çözülmüştür (`src/donation_matching/matcher.py`):
 
 * **Uygunluk Skoru ($S_{i,j}$):**
-  $$
+
+  ```math
   S_{i,j} = w_d \cdot e^{-d_{i,j}/4.0} + w_e \cdot \left(1 - \frac{R^{(7)}_j}{\max_k R^{(7)}_k + 1}\right) + w_u \cdot \text{UrgencyFit}_{i,j}
-  $$
-  Burada $d_{i,j}$ iki WGS84 noktası arasındaki Haversine mesafesi (`km`), $R^{(7)}_j$ kurumun son 7 gündeki birikimli alımı, $\text{UrgencyFit}_{i,j}$ ise $\text{DTE}=0$ acil partilerin aynı gün sıcak tüketim yapan aşevi/barınaklarla uyum katsayısıdır.
+  ```
+
+  Burada $`d_{i,j}`$ iki WGS84 noktası arasındaki Haversine mesafesi (`km`), $`R^{(7)}_j`$ kurumun son 7 gündeki birikimli alımı, $`\text{UrgencyFit}_{i,j}`$ ise $\text{DTE}=0$ acil partilerin aynı gün sıcak tüketim yapan aşevi/barınaklarla uyum katsayısıdır.
 * **Sert Operasyonel Kısıtlar:**
-  1. **Bölünmezlik:** $\sum_j y_{i,j} \le 1$, $y_{i,j} \in \{0, 1\}$.
+  1. **Bölünmezlik:** $`\sum_j y_{i,j} \le 1`$, $`y_{i,j} \in \{0, 1\}`$.
   2. **Soğuk Zincir:** Et, Süt, Şarküteri ve Hazır Gıda partileri yalnızca `+4°C` soğuk zincirine sahip kurumlara atanabilir.
   3. **Mesafe Tavanı:** Soğuk zincir partileri için $d_{i,j} \le 8\text{ km}$, diğerleri için $d_{i,j} \le 15\text{ km}$.
   4. **Günlük Kapasite:** $\sum_i q_i \cdot y_{i,j} \le \text{Cap}_j$ (0 aşım garantisi).
@@ -419,9 +419,11 @@ Perakende gıda kurtarma zincirinin son halkasında **tüketici erişimi** ve **
 2. **dMRV Karbon Tasarruf Sertifikası & Çifte Sayım Kilidi (`src/api/carbon_certificate_service.py`):**
    * Yalnızca **gerçekleşmiş teslimatlar** (`donation_allocations` → `CONFIRMED`/`DISPATCHED` ve `qr_reservations` → `PICKED_UP`) sertifika havuzuna alınır; her kalem `carbon_certificate_items` tablosunda `UNIQUE (source_type, source_ref_id)` kısıtıyla kilitlenerek aynı teslimat için ikinci sertifika basılması engellenir.
    * **Net Karbon Muhasebesi (Yeşil Yıkama Koruması):**
-     $$
+
+     ```math
      \text{Net Önlenen CO}_2\text{e} = \text{Brüt Gıda LCA CO}_2\text{e} - \text{Lojistik Taşıma CO}_2\text{e}
-     $$
+     ```
+
      Aynı `(store_id, org_id)` rotasındaki kurum teslimatları tek araç seferi olarak değerlendirilir (`0.18 kg CO₂/km` standart, `0.22 kg CO₂/km` `+4°C` frigorifik araç) ve sefer emisyonu kalemlere ağırlık oranında dağıtılır; yerinde müşteri QR teslimatlarında nakliye emisyonu `0.0 kg`'dır.
    * **Kriptografik `SHA-256` Mühür & Herkese Açık Doğrulama (`/dogrula/{cert_no}`):** Sertifika metaverisi ve sıralı kilitli kalemlerin kanonik JSON temsilinden deterministik `SHA-256` üretilir; `/api/certificates/verify/{cert_no}` uç noktası hash'i canlı yeniden hesaplayarak belge bütünlüğünü doğrular.
    * **Denetim & Uyumluluk Çıktıları:** Resmi A4 yazdırılabilir/PDF sertifika görünümü (`@media print`), denetçi (VVB / TSRS / GVK Md. 40/10) `JSON` & `CSV` indirme paketleri ve açık ISO 14064-2 / GHG Scope 3 metodoloji dipnotu.
