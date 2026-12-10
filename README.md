@@ -481,6 +481,7 @@ python -m src.digital_twin.retrain_closed_loop --days 60 --split-day 30
 ```text
 EQUORA/
 ├── docs/
+│   ├── API.md                          # Statik REST API dokümantasyonu (27 uç nokta)
 │   ├── assets/equora-banner.svg        # Özel marka kapak görseli
 │   └── screenshots/                    # 13 adet gerçek canlı uygulama ekran görüntüsü (4 yüzey + XAI, Kasiyer QR, A4 dMRV)
 ├── db/                                 # PostgreSQL şeması (schema.sql) ve init_db.py
@@ -498,6 +499,7 @@ EQUORA/
 
 ### Doğrulanmış Raporlara Doğrudan Bağlantılar
 - **Teknik Mimari (Bölüm 1–14):** [EQUORA_mimari.md](EQUORA_mimari.md)
+- **Statik REST API Dokümantasyonu (27 Uç Nokta):** [docs/API.md](docs/API.md)
 - **Faz 1 & 1.5 ML + Tweedie + ESG Raporu:** [reports/phase1_eval/summary.md](reports/phase1_eval/summary.md) · [evaluation_report.json](reports/phase1_eval/evaluation_report.json) · [shap_global_summary.json](reports/phase1_eval/shap_global_summary.json)
 - **Faz 2A.2 RL Yarışı & Stres Testleri:** [reports/phase2a_rl_eval/summary.md](reports/phase2a_rl_eval/summary.md) · [rl_evaluation_report.json](reports/phase2a_rl_eval/rl_evaluation_report.json)
 - **Faz 2 Akıllı Sipariş (Newsvendor):** [reports/phase2_smart_reorder/summary.md](reports/phase2_smart_reorder/summary.md) · [smart_reorder_report.json](reports/phase2_smart_reorder/smart_reorder_report.json)
