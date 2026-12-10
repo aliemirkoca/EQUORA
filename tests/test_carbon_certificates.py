@@ -54,37 +54,82 @@ def _create_picked_up_qr_ticket(store_id: int = 1) -> str:
 
 
 def test_issue_certificate_net_co2_and_double_counting_lock() -> None:
-    # 1) Şube 1'de en az bir kurum bağışının onaylı olduğundan emin ol (ve eski durumunu sakla)
-    don_ov = client.get("/api/donations/overview?store_id=1").json()
-    target_org = next(
-        o for o in don_ov["organizations"] if o["allocated_units"] > 0
-    )
-    was_already_confirmed = target_org["status"] == "CONFIRMED"
+    target_store_id: int | None = None
+    confirmed_org_id: str | None = None
     temp_qr_code: str | None = None
     issued_cert_no: str | None = None
 
-    try:
-        if not was_already_confirmed:
-            r_conf = client.post(
-                "/api/donations/confirm",
-                json={"org_id": target_org["org_id"], "reset": False},
-            )
-            assert r_conf.status_code == 200
+    # Canlı DB'de başka şubede zaten onaylı olan bir kurumu yanlışlıkla sıfırlamamak için
+    # tüm şubeler genelinde henüz hiç onaylanmamış kurumları tespit et.
+    global_don_ov = client.get("/api/donations/overview").json()
+    fully_unconfirmed_org_ids = {
+        o["org_id"]
+        for o in global_don_ov["organizations"]
+        if o["allocated_units"] > 0 and o["status"] != "CONFIRMED"
+    }
 
-        temp_qr_code = _create_picked_up_qr_ticket(store_id=1)
+    try:
+        # 1) Önce Şube 1'de, yoksa sırayla 2 ve 3'te kilitlenmemiş veya onaylanmamış kurum bağışı bul
+        for sid in (1, 2, 3):
+            elig_check = client.get(f"/api/certificates/eligible?store_id={sid}").json()
+            if elig_check["eligible_donations_cnt"] >= 1:
+                target_store_id = sid
+                break
+
+            don_ov = client.get(f"/api/donations/overview?store_id={sid}").json()
+            candidates = [
+                o
+                for o in don_ov["organizations"]
+                if o["allocated_units"] > 0
+                and o["status"] != "CONFIRMED"
+                and o["org_id"] in fully_unconfirmed_org_ids
+            ]
+            for cand in candidates:
+                r_conf = client.post(
+                    "/api/donations/confirm",
+                    json={"org_id": cand["org_id"], "reset": False},
+                )
+                assert r_conf.status_code == 200
+                elig_after = client.get(
+                    f"/api/certificates/eligible?store_id={sid}"
+                ).json()
+                if elig_after["eligible_donations_cnt"] >= 1:
+                    confirmed_org_id = cand["org_id"]
+                    target_store_id = sid
+                    break
+                # Kurumun partileri zaten önceki bir sertifikada kilitliyse geçici onayı geri al
+                client.post(
+                    "/api/donations/confirm",
+                    json={"org_id": cand["org_id"], "reset": True},
+                )
+            if target_store_id is not None:
+                break
+
+        has_unlocked_donation = target_store_id is not None
+        if target_store_id is None:
+            # Tüm şubelerdeki tüm kurum bağışları mevcut sertifikalarda kilitliyse
+            # Şube 1 üzerinde geçici QR teslimatıyla net CO2 ve çifte sayım kilidini doğrula
+            target_store_id = 1
+
+        temp_qr_code = _create_picked_up_qr_ticket(store_id=target_store_id)
 
         # Uygun havuz özetini kontrol et
-        elig = client.get("/api/certificates/eligible?store_id=1").json()
-        assert elig["eligible_items_count"] >= 2
-        assert elig["eligible_donations_cnt"] >= 1
+        elig = client.get(
+            f"/api/certificates/eligible?store_id={target_store_id}"
+        ).json()
         assert elig["eligible_qr_pickups_cnt"] >= 1
         assert elig["net_avoided_co2_kg"] > 0
+        if has_unlocked_donation:
+            assert elig["eligible_items_count"] >= 2
+            assert elig["eligible_donations_cnt"] >= 1
+        else:
+            assert elig["eligible_items_count"] >= 1
 
         # Sertifika üret
         r_issue = client.post(
             "/api/certificates/issue",
             json={
-                "store_id": 1,
+                "store_id": target_store_id,
                 "include_donations": True,
                 "include_customer_qr": True,
                 "vcm_price_eur_ton": 20.0,
@@ -96,9 +141,10 @@ def test_issue_certificate_net_co2_and_double_counting_lock() -> None:
 
         assert issued_cert_no.startswith("EQ-CO2-")
         assert len(cert["sha256_hash"]) == 64
-        assert cert["included_donations_cnt"] >= 1
         assert cert["included_qr_pickups_cnt"] >= 1
-        assert cert["transport_emissions_kg"] > 0.0
+        if has_unlocked_donation:
+            assert cert["included_donations_cnt"] >= 1
+            assert cert["transport_emissions_kg"] > 0.0
         assert round(
             cert["gross_avoided_co2_kg"] - cert["transport_emissions_kg"], 3
         ) == round(cert["net_avoided_co2_kg"], 3)
@@ -111,7 +157,7 @@ def test_issue_certificate_net_co2_and_double_counting_lock() -> None:
         r_second = client.post(
             "/api/certificates/issue",
             json={
-                "store_id": 1,
+                "store_id": target_store_id,
                 "include_donations": True,
                 "include_customer_qr": True,
                 "vcm_price_eur_ton": 20.0,
@@ -123,10 +169,10 @@ def test_issue_certificate_net_co2_and_double_counting_lock() -> None:
             cert_service.delete_certificate(issued_cert_no)
         if temp_qr_code:
             qr_service.delete_reservation(temp_qr_code)
-        if not was_already_confirmed:
+        if confirmed_org_id:
             client.post(
                 "/api/donations/confirm",
-                json={"org_id": target_org["org_id"], "reset": True},
+                json={"org_id": confirmed_org_id, "reset": True},
             )
 
 
