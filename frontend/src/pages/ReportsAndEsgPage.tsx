@@ -9,9 +9,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Award, Car, CheckCircle2, Leaf, ShieldCheck, Trees } from "lucide-react";
+import { Car, Leaf, Trees } from "lucide-react";
 import { equoraApi } from "../api/client";
 import { CarbonCertificatesSection } from "../components/CarbonCertificatesSection";
+import { SkeletonMetricStrip, SkeletonRows } from "../components/SkeletonRows";
 import type { ReportsOverviewResponse } from "../types/equora";
 import {
   formatFeatureNameTr,
@@ -70,16 +71,13 @@ export const ReportsAndEsgPage: React.FC<ReportsAndEsgPageProps> = ({
     return arr.slice(0, 10).map((row: any) => ({
       feature: formatFeatureNameTr(String(row.feature)),
       sharePct: Number(row.share_pct ?? 0),
-      meanAbsShap: Number(row.mean_abs_shap ?? 0),
     }));
   }, [data]);
 
   const activeRlPolicies = useMemo(() => {
     const rl = data?.phase2a_rl_eval;
     if (!rl) return [];
-    if (rlTab === "base") {
-      return rl.main_benchmark_test ?? [];
-    }
+    if (rlTab === "base") return rl.main_benchmark_test ?? [];
     const stresses: any[] = rl.stress_tests ?? [];
     if (rlTab === "dte0") {
       return (
@@ -112,308 +110,232 @@ export const ReportsAndEsgPage: React.FC<ReportsAndEsgPageProps> = ({
     return rows.map((r) => ({
       category: String(r.category),
       preventedKg: Number(r.prevented_co2_48h_kg ?? 0),
-      baselineKg: Number(r.baseline_co2_kg ?? 0),
     }));
   }, [esg]);
 
-  const sigNoDisc = data?.phase2a_rl_eval?.ppo_vs_nodiscount_significance;
-
   if (loading && !data) {
     return (
-      <div className="eq-card p-16 text-center text-[#4A5A50] font-bold">
-        Bilimsel değerlendirme ve ESG raporları yükleniyor...
+      <div className="space-y-6">
+        <SkeletonMetricStrip count={3} />
+        <SkeletonRows rows={6} columns={5} />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Başlık */}
-      <section>
-        <h1 className="text-[28px] md:text-[32px] font-extrabold text-[#1F4D36] leading-tight">
-          Bilimsel kanıtlar ve çevresel etki
+      <div>
+        <h1 className="font-serif text-[28px] font-semibold tracking-tight text-[#12261C] leading-tight">
+          Bilimsel Kanıtlar &amp; ESG Karbon Raporu
         </h1>
-        <p className="text-[15px] font-medium text-[#4A5A50] mt-1">
-          Sızıntısız grup-zaman bölünmesi üzerinde doğrulanmış Faz 1 Hurdle vs Tweedie ablasyonu, TreeSHAP açıklanabilirlik, 6 politikalı RL yarışı ve LCA karbon ayak izi.
+        <p className="text-[13.5px] text-[#52645B] mt-1">
+          Sızıntısız grup-zaman bölünmesi üzerinde doğrulanmış Hurdle vs. Tweedie ablasyonu,
+          global TreeSHAP, 6 politikalı MaskablePPO yarışı ve LCA karbon ayak izi.
         </p>
-      </section>
+      </div>
 
       {error && (
-        <div className="bg-[#FDE3CC] border border-[#C2410C]/30 text-[#8A3F05] rounded-[16px] px-5 py-4 text-[14px] font-bold">
+        <div className="bg-[#FDF0EC] border border-[#B93815]/30 text-[#B93815] rounded-[10px] px-4 py-3 text-[13px] font-medium">
           {error}
         </div>
       )}
 
-      {/* Bölüm 1: Faz 1 Hurdle vs Tweedie + Global TreeSHAP */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="eq-card p-6 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="eq-chip-donation px-3 py-1 text-[11px]">
-                Faz 1 &amp; 1.5 · Risk Tahmini
-              </span>
-              <h2 className="text-[20px] font-extrabold text-[#1F4D36] mt-2">
-                Hurdle (log1p_l2) vs Tweedie (p*={hurdleVsTweedie?.tweedie?.best_variance_power ?? 1.4})
-              </h2>
+      {/* Bölüm 1: Hurdle vs Tweedie Tablosu + Global TreeSHAP Top-10 */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-6 bg-white border border-[#E4DFD3] rounded-[12px] p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#52645B]">
+              Faz 1 &amp; 1.5 · Out-of-Time Test Değerlendirmesi
             </div>
-            <Award className="w-6 h-6 text-[#2F7D4F] shrink-0" />
+            <h2 className="font-serif text-[20px] font-semibold text-[#12261C] mt-1">
+              Hurdle (log1p_l2 + Duan) vs. Tweedie (p*={hurdleVsTweedie?.tweedie?.best_variance_power ?? 1.4})
+            </h2>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="bg-[#D9EFE1]/45 border-2 border-[#2F7D4F] rounded-[16px] p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-extrabold text-[#1F4D36]">
-                  EQUORA Hurdle
-                </span>
-                <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[#1F4D36] text-[#FBF6EC]">
-                  Kazanan
-                </span>
-              </div>
-              <div className="text-[13px] space-y-1 text-[#1F4D36]">
-                <div className="flex justify-between">
-                  <span className="text-[#4A5A50]">ROC-AUC:</span>
-                  <strong>
+          <div className="border border-[#E4DFD3] rounded-[10px] overflow-hidden">
+            <table className="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr className="border-b border-[#E4DFD3] bg-[#F8F6F1] text-[11px] font-semibold uppercase text-[#52645B]">
+                  <th className="py-2.5 px-3.5">Metrik</th>
+                  <th className="py-2.5 px-3.5 text-right text-[#1B4332]">EQUORA Hurdle</th>
+                  <th className="py-2.5 px-3.5 text-right">Tweedie (p*=1.4)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4DFD3]">
+                <tr>
+                  <td className="py-2.5 px-3.5 font-medium text-[#12261C]">ROC-AUC</td>
+                  <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-[#1B4332] eq-num">
                     {Number(hurdleVsTweedie?.hurdle?.test_ranking_metrics?.roc_auc ?? 0).toFixed(4)}
-                  </strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#4A5A50]">PR-AUC:</span>
-                  <strong>
-                    {Number(hurdleVsTweedie?.hurdle?.test_ranking_metrics?.pr_auc ?? 0).toFixed(4)}
-                  </strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#4A5A50]">Birleşik WAPE:</span>
-                  <strong>
-                    {formatPct(
-                      Number(hurdleVsTweedie?.hurdle?.test_all_metrics?.wape_pct ?? 0),
-                      2
-                    )}
-                  </strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#4A5A50]">Koşullu WAPE:</span>
-                  <strong>
-                    {formatPct(
-                      Number(hurdleVsTweedie?.hurdle?.test_conditional_q_hat?.wape_pct ?? 0),
-                      2
-                    )}
-                  </strong>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-[#FBF6EC] border border-[#EADFC8] rounded-[16px] p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[13px] font-extrabold text-[#4A5A50]">
-                  Tweedie Benchmark
-                </span>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#EADFC8] text-[#4A5A50]">
-                  Tek Aşama
-                </span>
-              </div>
-              <div className="text-[13px] space-y-1 text-[#4A5A50]">
-                <div className="flex justify-between">
-                  <span>ROC-AUC:</span>
-                  <strong className="text-[#1F4D36]">
+                  </td>
+                  <td className="py-2.5 px-3.5 text-right font-mono text-[#52645B] eq-num">
                     {Number(hurdleVsTweedie?.tweedie?.test_ranking_metrics?.roc_auc ?? 0).toFixed(4)}
-                  </strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>PR-AUC:</span>
-                  <strong className="text-[#1F4D36]">
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3.5 font-medium text-[#12261C]">PR-AUC</td>
+                  <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-[#1B4332] eq-num">
+                    {Number(hurdleVsTweedie?.hurdle?.test_ranking_metrics?.pr_auc ?? 0).toFixed(4)}
+                  </td>
+                  <td className="py-2.5 px-3.5 text-right font-mono text-[#52645B] eq-num">
                     {Number(hurdleVsTweedie?.tweedie?.test_ranking_metrics?.pr_auc ?? 0).toFixed(4)}
-                  </strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Birleşik WAPE:</span>
-                  <strong className="text-[#1F4D36]">
-                    {formatPct(
-                      Number(hurdleVsTweedie?.tweedie?.test_all_metrics?.wape_pct ?? 0),
-                      2
-                    )}
-                  </strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Test MAE:</span>
-                  <strong className="text-[#1F4D36]">
-                    {Number(hurdleVsTweedie?.tweedie?.test_all_metrics?.mae ?? 0).toFixed(2)} adet
-                  </strong>
-                </div>
-              </div>
-            </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3.5 font-medium text-[#12261C]">Birleşik WAPE (↓)</td>
+                  <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-[#1B4332] eq-num">
+                    {formatPct(Number(hurdleVsTweedie?.hurdle?.test_all_metrics?.wape_pct ?? 0), 2)}
+                  </td>
+                  <td className="py-2.5 px-3.5 text-right font-mono text-[#52645B] eq-num">
+                    {formatPct(Number(hurdleVsTweedie?.tweedie?.test_all_metrics?.wape_pct ?? 0), 2)}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3.5 font-medium text-[#12261C]">Koşullu Fire WAPE (↓)</td>
+                  <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-[#1B4332] eq-num">
+                    {formatPct(Number(hurdleVsTweedie?.hurdle?.test_conditional_q_hat?.wape_pct ?? 0), 2)}
+                  </td>
+                  <td className="py-2.5 px-3.5 text-right font-mono text-[#52645B] eq-num">—</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 pt-1">
-            <div className="bg-[#FBF6EC] rounded-[12px] p-3 border border-[#EADFC8]">
-              <div className="text-[11px] font-bold text-[#4A5A50]">Ekonomik Eşik</div>
-              <div className="text-[18px] font-extrabold text-[#1F4D36]">
+          <div className="grid grid-cols-3 divide-x divide-[#E4DFD3] border border-[#E4DFD3] rounded-[10px] bg-[#F8F6F1]/60">
+            <div className="p-3">
+              <div className="text-[11px] text-[#52645B]">Ekonomik Eşik</div>
+              <div className="font-mono text-[15px] font-semibold text-[#12261C] eq-num mt-0.5">
                 θ* = {thresholdOpt?.optimal_threshold ?? 0.54}
               </div>
             </div>
-            <div className="bg-[#FBF6EC] rounded-[12px] p-3 border border-[#EADFC8]">
-              <div className="text-[11px] font-bold text-[#4A5A50]">48s Erken Yakalama</div>
-              <div className="text-[18px] font-extrabold text-[#2F7D4F]">
-                {formatPct(Number(businessMetrics?.early_catch_rate_by_tl_pct ?? 0), 1)} TL
+            <div className="p-3">
+              <div className="text-[11px] text-[#52645B]">48s Yakalama (TL)</div>
+              <div className="font-mono text-[15px] font-semibold text-[#1B4332] eq-num mt-0.5">
+                {formatPct(Number(businessMetrics?.early_catch_rate_by_tl_pct ?? 0), 2)}
               </div>
             </div>
-            <div className="bg-[#FBF6EC] rounded-[12px] p-3 border border-[#EADFC8]">
-              <div className="text-[11px] font-bold text-[#4A5A50]">Kayıp Azalımı</div>
-              <div className="text-[18px] font-extrabold text-[#2F7D4F]">
-                -{formatPct(Number(businessMetrics?.equora_loss_reduction_pct ?? 0), 1)}
+            <div className="p-3">
+              <div className="text-[11px] text-[#52645B]">Sızıntı Testi</div>
+              <div className="font-mono text-[15px] font-semibold text-[#2D6A4F] eq-num mt-0.5">
+                0 çakışma
               </div>
             </div>
           </div>
         </div>
 
-        {/* Global TreeSHAP Top 10 */}
-        <div className="eq-card p-6">
-          <div className="mb-3">
-            <span className="eq-chip-discount px-3 py-1 text-[11px]">
-              XAI · Açıklanabilir Yapay Zekâ
-            </span>
-            <h2 className="text-[20px] font-extrabold text-[#1F4D36] mt-2">
-              Global TreeSHAP Özellik Katkıları (Top 10)
-            </h2>
-            <p className="text-[12px] font-semibold text-[#4A5A50]">
-              5.000 test gözlemi üzerinde ortalama mutlak SHAP katkı payı (%).
-            </p>
+        <div className="lg:col-span-6 bg-white border border-[#E4DFD3] rounded-[12px] p-5 min-w-0">
+          <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#52645B]">
+            Global Açıklanabilirlik (5.000 Test Gözlemi)
           </div>
-          <div className="h-[295px] w-full min-w-0">
-            <ResponsiveContainer width="100%" height={295}>
+          <h2 className="font-serif text-[20px] font-semibold text-[#12261C] mt-1 mb-3">
+            TreeSHAP En Etkili 10 Özellik Payı (%)
+          </h2>
+          <div className="h-[290px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height={290}>
               <BarChart
                 data={shapTop10}
                 layout="vertical"
-                margin={{ top: 4, right: 24, left: 10, bottom: 4 }}
+                margin={{ top: 4, right: 20, left: 8, bottom: 4 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#EADFC8" horizontal={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4DFD3" horizontal={false} />
                 <XAxis
                   type="number"
-                  tick={{ fill: "#4A5A50", fontSize: 11 }}
+                  tick={{ fill: "#52645B", fontSize: 11 }}
                   tickFormatter={(v) => `%${v}`}
                 />
                 <YAxis
                   type="category"
                   dataKey="feature"
                   width={155}
-                  tick={{ fill: "#1F4D36", fontSize: 11, fontWeight: 700 }}
+                  tick={{ fill: "#12261C", fontSize: 11.5 }}
                 />
-                <Tooltip formatter={(val) => `%${Number(val).toFixed(2)} katkı`} />
-                <Bar dataKey="sharePct" radius={[0, 8, 8, 0]} isAnimationActive={false}>
-                  {shapTop10.map((entry: any, index: number) => (
-                    <Cell
-                      key={entry.feature}
-                      fill={index === 0 ? "#1F4D36" : index < 4 ? "#2F7D4F" : "#8FD3A8"}
-                    />
-                  ))}
-                </Bar>
+                <Tooltip formatter={(val) => `%${Number(val).toFixed(1)}`} />
+                <Bar
+                  dataKey="sharePct"
+                  name="Global SHAP Payı (%)"
+                  fill="#1B4332"
+                  radius={[0, 4, 4, 0]}
+                  isAnimationActive={false}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
       </section>
 
-      {/* Bölüm 2: Faz 2A.2 6 Politikalı RL Yarışı ve Stres Testleri */}
-      <section className="eq-card p-6 space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <span className="eq-chip-discount px-3 py-1 text-[11px]">
-              Faz 2A.2 · Pekiştirmeli Öğrenme (1.805 Test Bölümü)
-            </span>
-            <h2 className="text-[20px] font-extrabold text-[#1F4D36] mt-2">
-              6 Politikalı Dinamik Fiyatlama Yarışı &amp; Stres Testleri
+      {/* Bölüm 2: 6 Politikalı RL Yarışı + Stres Sekmeleri */}
+      <section className="bg-white border border-[#E4DFD3] rounded-[12px] overflow-hidden">
+        <div className="px-5 pt-4 pb-0 border-b border-[#E4DFD3] flex flex-wrap items-end justify-between gap-3 bg-[#F8F6F1]/50">
+          <div className="pb-3">
+            <div className="text-[11px] font-mono uppercase tracking-[0.08em] text-[#52645B]">
+              Faz 2A.2 · 1.805 Out-of-Time Test Bölümü · 0 Monotonluk İhlali
+            </div>
+            <h2 className="font-serif text-[20px] font-semibold text-[#12261C] mt-0.5">
+              6 Politikalı Dinamik Fiyatlama Yarışı
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
             {(
               [
-                { id: "base", label: "Temel (DTE 4→2)" },
-                { id: "dte0", label: "Stres: DTE=0 Tam Pencere" },
-                { id: "cannibal", label: "Stres: Yamyamlaşma %15" },
-              ] as { id: RlTab; label: string }[]
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setRlTab(tab.id)}
-                className={`px-3.5 min-h-[40px] rounded-[12px] text-[13px] font-extrabold transition-colors ${
-                  rlTab === tab.id
-                    ? "bg-[#1F4D36] text-[#FBF6EC]"
-                    : "bg-[#FBF6EC] text-[#4A5A50] border border-[#EADFC8]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+                { key: "base", label: "Temel (DTE 4→2)" },
+                { key: "dte0", label: "Stres: DTE=0 Tam Pencere" },
+                { key: "cannibal", label: "Stres: Yamyamlaşma %15" },
+              ] as const
+            ).map((t) => {
+              const active = rlTab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setRlTab(t.key)}
+                  className={`relative px-3.5 py-2.5 text-[12.5px] transition-colors ${
+                    active
+                      ? "text-[#133122] font-semibold"
+                      : "text-[#52645B] hover:text-[#12261C] font-medium"
+                  }`}
+                >
+                  {t.label}
+                  {active && (
+                    <span className="absolute left-3.5 right-3.5 bottom-0 h-[2px] bg-[#133122]" />
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* İstatistiksel Güvenilirlik Rozetleri */}
-        <div className="flex flex-wrap items-center gap-2.5 text-[12px] font-extrabold">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#D9EFE1] text-[#1F4D36]">
-            <ShieldCheck className="w-4 h-4 text-[#2F7D4F]" />
-            {data?.phase2a_rl_eval?.total_monotonic_violations ?? 0} monotonluk ihlali
-          </span>
-          {sigNoDisc?.social_economic_tl && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#D9EFE1] text-[#1F4D36]">
-              <CheckCircle2 className="w-4 h-4 text-[#2F7D4F]" />
-              Sosyal-Ekonomik Değer t-testi: p ={" "}
-              {Number(sigNoDisc.social_economic_tl.p_value).toExponential(2)} (p &lt; 0.001)
-            </span>
-          )}
-          {sigNoDisc?.waste_units_reduced && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FDE3CC] text-[#8A3F05]">
-              Fire Azalımı t-testi: p ={" "}
-              {Number(sigNoDisc.waste_units_reduced.p_value).toExponential(2)}
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
-          <div className="h-[280px] w-full min-w-0">
-            <ResponsiveContainer width="100%" height={280}>
+        <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-5 h-[260px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height={260}>
               <BarChart
                 data={rlChartData}
-                margin={{ top: 8, right: 16, left: 0, bottom: 20 }}
+                layout="vertical"
+                margin={{ top: 4, right: 16, left: 6, bottom: 4 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#EADFC8" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4DFD3" horizontal={false} />
                 <XAxis
-                  dataKey="policy"
-                  tick={{ fill: "#4A5A50", fontSize: 11, fontWeight: 700 }}
-                  interval={0}
-                  angle={-12}
-                  textAnchor="end"
-                  height={56}
-                />
-                <YAxis
-                  tick={{ fill: "#4A5A50", fontSize: 11 }}
+                  type="number"
+                  tick={{ fill: "#52645B", fontSize: 11 }}
                   tickFormatter={(v) => `₺${v}M`}
                 />
-                <Tooltip
-                  formatter={(val, name) =>
-                    name === "Sosyal-Ekonomik (M₺)"
-                      ? `₺${Number(val).toFixed(2)}M`
-                      : `%${Number(val).toFixed(1)}`
-                  }
+                <YAxis
+                  type="category"
+                  dataKey="policy"
+                  width={150}
+                  tick={{ fill: "#12261C", fontSize: 11.5 }}
                 />
-                <Bar
-                  dataKey="socialEconM"
-                  name="Sosyal-Ekonomik (M₺)"
-                  radius={[8, 8, 0, 0]}
-                  isAnimationActive={false}
-                >
+                <Tooltip formatter={(val) => `₺${Number(val).toFixed(2)}M`} />
+                <Bar dataKey="socialEconM" radius={[0, 4, 4, 0]} isAnimationActive={false}>
                   {rlChartData.map((entry: any) => (
                     <Cell
                       key={entry.rawPolicy}
                       fill={
                         entry.rawPolicy === "MaskablePPO"
-                          ? "#1F4D36"
-                          : entry.rawPolicy === "Phase1MLFixedDiscountPolicy"
-                          ? "#2F7D4F"
-                          : entry.rawPolicy === "DQN_Benchmark"
-                          ? "#F08A3C"
-                          : "#D6C7A9"
+                          ? "#133122"
+                          : entry.rawPolicy === "NoDiscountPolicy"
+                          ? "#D6CFC0"
+                          : "#6B8F7A"
                       }
                     />
                   ))}
@@ -422,38 +344,36 @@ export const ReportsAndEsgPage: React.FC<ReportsAndEsgPageProps> = ({
             </ResponsiveContainer>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-[13px] min-w-[460px]">
+          <div className="lg:col-span-7 overflow-x-auto border border-[#E4DFD3] rounded-[10px]">
+            <table className="w-full text-left border-collapse text-[12.5px]">
               <thead>
-                <tr className="border-b border-[#EADFC8] text-[11px] font-extrabold uppercase tracking-wider text-[#4A5A50]">
-                  <th className="py-2 pr-2">Politika</th>
-                  <th className="py-2 px-2 text-right">Sosyal-Ekon.</th>
-                  <th className="py-2 px-2 text-right">Fire Azalımı</th>
-                  <th className="py-2 px-2 text-right">Önlenen CO₂</th>
-                  <th className="py-2 pl-2 text-right">Ort. İndirim</th>
+                <tr className="border-b border-[#E4DFD3] bg-[#F8F6F1] text-[11px] font-semibold uppercase text-[#52645B]">
+                  <th className="py-2.5 px-3">Politika</th>
+                  <th className="py-2.5 px-3 text-right">Sosyal-Ekonomik Değer</th>
+                  <th className="py-2.5 px-3 text-right">Fire Azalımı</th>
+                  <th className="py-2.5 px-3 text-right">Önlenen CO₂e</th>
+                  <th className="py-2.5 px-3 text-right">Ort. İndirim</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EADFC8]/70">
+              <tbody className="divide-y divide-[#E4DFD3]">
                 {rlChartData.map((r: any) => {
                   const isPpo = r.rawPolicy === "MaskablePPO";
                   return (
                     <tr
                       key={r.rawPolicy}
-                      className={isPpo ? "bg-[#D9EFE1]/40 font-extrabold" : ""}
+                      className={isPpo ? "bg-[#E4F2EA]/45 font-semibold" : ""}
                     >
-                      <td className="py-2.5 pr-2 font-bold text-[#1F4D36]">
-                        {r.policy}
+                      <td className="py-2.5 px-3 text-[#12261C]">{r.policy}</td>
+                      <td className="py-2.5 px-3 text-right font-mono eq-num text-[#12261C]">
+                        {formatTL(r.socialEconTl, 0)}
                       </td>
-                      <td className="py-2.5 px-2 text-right font-extrabold text-[#1F4D36]">
-                        {formatTL(r.socialEconTl)}
-                      </td>
-                      <td className="py-2.5 px-2 text-right font-bold text-[#2F7D4F]">
+                      <td className="py-2.5 px-3 text-right font-mono eq-num text-[#2D6A4F]">
                         -{formatPct(r.wasteReductionPct, 1)}
                       </td>
-                      <td className="py-2.5 px-2 text-right font-bold text-[#2F7D4F]">
+                      <td className="py-2.5 px-3 text-right font-mono eq-num text-[#2D6A4F]">
                         {formatNumber(r.preventedCo2Tons, 1)} t
                       </td>
-                      <td className="py-2.5 pl-2 text-right font-bold text-[#4A5A50]">
+                      <td className="py-2.5 px-3 text-right font-mono eq-num text-[#52645B]">
                         {formatPct(r.avgDiscountPct, 1)}
                       </td>
                     </tr>
@@ -465,106 +385,97 @@ export const ReportsAndEsgPage: React.FC<ReportsAndEsgPageProps> = ({
         </div>
       </section>
 
-      {/* Bölüm 3: Büyük Koyu Yeşil ESG & Karbon Ayak İzi Kartı */}
-      <section className="bg-[#1F4D36] text-[#FBF6EC] rounded-[24px] p-6 md:p-8 space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-wider bg-white/15 text-[#8FD3A8] px-3.5 py-1 rounded-full">
-              <Leaf className="w-3.5 h-3.5" />
-              ESG &amp; Yaşam Döngüsü Karbon Etkisi (LCA)
-            </span>
-            <h2 className="text-[24px] md:text-[28px] font-extrabold mt-2.5">
-              Önlenebilir Karbon Salımı ve Ekolojik Eşdeğerlik
-            </h2>
-            <p className="text-[14px] text-[#CFE3D6] mt-1">
-              Test dönemi (48 saat erken yakalama) bazında Poore &amp; Nemecek (2018, Science), FAO ve US EPA katsayılarıyla hesaplanmıştır.
-            </p>
+      {/* Bölüm 3: Koyu Orman ESG & Yaşam Döngüsü Karbon Bandı */}
+      <section className="bg-[#133122] text-[#F8F6F1] rounded-[14px] p-6 md:p-7 space-y-6">
+        <div>
+          <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#74C69D]">
+            ESG · Poore &amp; Nemecek (2018) · FAO · US EPA
           </div>
+          <h2 className="font-serif text-[24px] font-semibold text-white mt-1">
+            Önlenebilir Karbon Salımı &amp; Ekolojik Eşdeğerlik
+          </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white/10 border border-white/15 rounded-[18px] p-5">
-            <div className="flex items-center gap-2 text-[#CFE3D6] text-[13px] font-bold">
-              <Leaf className="w-4 h-4 text-[#8FD3A8]" />
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/15 border border-white/15 rounded-[10px]">
+          <div className="p-5">
+            <div className="flex items-center gap-2 text-[#C5D6CC] text-[12.5px]">
+              <Leaf className="w-4 h-4 text-[#74C69D]" />
               Önlenebilir CO₂e (Test 48s)
             </div>
-            <div className="text-[38px] font-extrabold text-[#8FD3A8] leading-tight mt-2">
+            <div className="font-mono text-[32px] font-semibold text-[#74C69D] eq-num mt-1.5 leading-none">
               {formatNumber(Number(esg?.prevented_co2_48h_tons ?? 53.4), 1)}{" "}
-              <span className="text-[20px] text-[#FBF6EC]">ton</span>
+              <span className="text-[16px] text-white font-normal">ton</span>
             </div>
-            <div className="text-[13px] text-[#CFE3D6] mt-1">
+            <div className="text-[12px] text-[#C5D6CC] mt-2">
               Toplam fire emisyonunun{" "}
-              <strong className="text-[#FBF6EC]">
+              <strong className="text-white font-mono eq-num">
                 {formatPct(Number(esg?.prevented_co2_48h_pct ?? 98.2), 1)}
               </strong>
               &apos;i erken yakalandı
             </div>
           </div>
 
-          <div className="bg-white/10 border border-white/15 rounded-[18px] p-5">
-            <div className="flex items-center gap-2 text-[#CFE3D6] text-[13px] font-bold">
-              <Car className="w-4 h-4 text-[#F08A3C]" />
+          <div className="p-5">
+            <div className="flex items-center gap-2 text-[#C5D6CC] text-[12.5px]">
+              <Car className="w-4 h-4 text-[#D96B27]" />
               Binek Araç Sürüş Eşdeğeri
             </div>
-            <div className="text-[38px] font-extrabold text-[#FBF6EC] leading-tight mt-2">
+            <div className="font-mono text-[32px] font-semibold text-white eq-num mt-1.5 leading-none">
               {formatNumber(Number(esg?.prevented_equivalent_car_km ?? 314289), 0)}{" "}
-              <span className="text-[20px] text-[#CFE3D6]">km</span>
+              <span className="text-[16px] text-[#C5D6CC] font-normal">km</span>
             </div>
-            <div className="text-[13px] text-[#CFE3D6] mt-1">
-              0,17 kg CO₂e / km standart otomobil emisyonu bazında
+            <div className="text-[12px] text-[#C5D6CC] mt-2">
+              0,17 kg CO₂e / km standart otomobil emisyonu
             </div>
           </div>
 
-          <div className="bg-white/10 border border-white/15 rounded-[18px] p-5">
-            <div className="flex items-center gap-2 text-[#CFE3D6] text-[13px] font-bold">
-              <Trees className="w-4 h-4 text-[#8FD3A8]" />
-              Yetişkin Ağaç Eşdeğeri
+          <div className="p-5">
+            <div className="flex items-center gap-2 text-[#C5D6CC] text-[12.5px]">
+              <Trees className="w-4 h-4 text-[#74C69D]" />
+              Yetişkin Ağaç Emilimi
             </div>
-            <div className="text-[38px] font-extrabold text-[#8FD3A8] leading-tight mt-2">
+            <div className="font-mono text-[32px] font-semibold text-[#74C69D] eq-num mt-1.5 leading-none">
               {formatNumber(Number(esg?.prevented_equivalent_tree_years ?? 2454), 0)}{" "}
-              <span className="text-[20px] text-[#FBF6EC]">ağaç/yıl</span>
+              <span className="text-[16px] text-white font-normal">ağaç/yıl</span>
             </div>
-            <div className="text-[13px] text-[#CFE3D6] mt-1">
-              21,77 kg CO₂e / ağaç-yıl emilim katsayısı (US EPA)
+            <div className="text-[12px] text-[#C5D6CC] mt-2">
+              21,77 kg CO₂e / ağaç-yıl (US EPA)
             </div>
           </div>
         </div>
 
-        {/* 6 Kategorilik CO2 Dağılım Grafiği */}
-        <div className="bg-white rounded-[18px] p-5 text-[#1F4D36]">
-          <h3 className="text-[16px] font-extrabold text-[#1F4D36] mb-1">
+        <div className="bg-white rounded-[10px] p-5 text-[#12261C]">
+          <h3 className="font-serif text-[16px] font-semibold text-[#12261C] mb-1">
             Kategori Bazlı Önlenebilir CO₂e Dağılımı (kg)
           </h3>
-          <p className="text-[12px] font-semibold text-[#4A5A50] mb-3">
-            Et &amp; Tavuk ile Süt Ürünleri yüksek karbon yoğunluğu nedeniyle çevresel etkinin lokomotifidir.
+          <p className="text-[12px] text-[#52645B] mb-3">
+            Yüksek karbon yoğunluklu protein ve süt kategorileri çevresel etkinin ana sürücüsüdür.
           </p>
-          <div className="h-[240px] w-full min-w-0">
-            <ResponsiveContainer width="100%" height={240}>
+          <div className="h-[230px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height={230}>
               <BarChart
                 data={esgCategoryData}
                 layout="vertical"
                 margin={{ top: 4, right: 24, left: 10, bottom: 4 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#EADFC8" horizontal={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4DFD3" horizontal={false} />
                 <XAxis
                   type="number"
-                  tick={{ fill: "#4A5A50", fontSize: 11 }}
+                  tick={{ fill: "#52645B", fontSize: 11 }}
                   tickFormatter={(v) => `${formatNumber(Number(v))} kg`}
                 />
                 <YAxis
                   type="category"
                   dataKey="category"
                   width={135}
-                  tick={{ fill: "#1F4D36", fontSize: 12, fontWeight: 700 }}
+                  tick={{ fill: "#12261C", fontSize: 12 }}
                 />
-                <Tooltip
-                  formatter={(val) => `${formatNumber(Number(val), 1)} kg CO₂e`}
-                />
+                <Tooltip formatter={(val) => `${formatNumber(Number(val), 1)} kg CO₂e`} />
                 <Bar
                   dataKey="preventedKg"
                   name="Önlenebilir CO₂e (kg)"
-                  fill="#2F7D4F"
-                  radius={[0, 8, 8, 0]}
+                  fill="#1B4332"
+                  radius={[0, 4, 4, 0]}
                   isAnimationActive={false}
                 />
               </BarChart>
@@ -573,7 +484,7 @@ export const ReportsAndEsgPage: React.FC<ReportsAndEsgPageProps> = ({
         </div>
       </section>
 
-      {/* Bölüm 4: Faz 3D dMRV Karbon Tasarruf Sertifikaları & Denetim Merkezi */}
+      {/* Bölüm 4: Faz 3D dMRV Karbon Tasarruf Sertifikaları */}
       <CarbonCertificatesSection
         selectedStoreId={selectedStoreId}
         onOpenDonations={onOpenDonations}

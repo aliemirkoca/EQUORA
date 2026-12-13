@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { equoraApi } from "./api/client";
-import { AppHeader } from "./components/AppHeader";
 import { CashierQrModal } from "./components/CashierQrModal";
+import { MarketSidebar } from "./components/MarketSidebar";
+import { MarketTopbar } from "./components/MarketTopbar";
+import { ToastProvider } from "./components/ToastProvider";
 import { CertificateVerifyPage } from "./pages/CertificateVerifyPage";
 import { CustomerPortalPage } from "./pages/CustomerPortalPage";
 import { DigitalTwinPage } from "./pages/DigitalTwinPage";
@@ -42,7 +44,7 @@ function parseVerifyCertNoFromPath(pathname: string): string | null {
   return null;
 }
 
-export const App: React.FC = () => {
+const AppShell: React.FC = () => {
   const [route, setRoute] = useState<AppRoute>(() =>
     parseRouteFromPath(window.location.pathname)
   );
@@ -55,8 +57,8 @@ export const App: React.FC = () => {
   const [stores, setStores] = useState<StoreInfo[]>(DEFAULT_STORES);
   const [snapshotDate, setSnapshotDate] = useState<string | null>(null);
   const [dataSource, setDataSource] = useState<DataSource>("postgres");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
-  // Faz 3C: Anasayfa -> Müşteri QR aktarım & Kasiyer QR Doğrulama Modalı
   const [pendingCustomerTicket, setPendingCustomerTicket] =
     useState<QrReservationItem | null>(null);
   const [qrModalOpen, setQrModalOpen] = useState<boolean>(false);
@@ -103,9 +105,7 @@ export const App: React.FC = () => {
         setSnapshotDate(health.snapshot_date);
         setDataSource(health.data_source);
       })
-      .catch(() => {
-        // Backend henüz ayağa kalkmadıysa varsayılan başlık korunur
-      });
+      .catch(() => {});
   }, []);
 
   const handleSelectRole = (nextRole: DemoRole) => {
@@ -121,7 +121,6 @@ export const App: React.FC = () => {
     }
   };
 
-  // 1) "/" — EQUORA Anasayfa & Canlı Paket Vitrini
   if (route === "/") {
     return (
       <LandingHomePage
@@ -134,7 +133,6 @@ export const App: React.FC = () => {
     );
   }
 
-  // 2) "/musteri" — B2B'den Tamamen İzole Müşteri & Anonim QR Uygulaması
   if (route === "/musteri") {
     return (
       <CustomerPortalPage
@@ -151,7 +149,6 @@ export const App: React.FC = () => {
     );
   }
 
-  // 2.5) "/dogrula" veya "/dogrula/:certNo" — Herkese Açık dMRV Sertifika Doğrulama
   if (route === "/dogrula") {
     return (
       <CertificateVerifyPage
@@ -162,9 +159,8 @@ export const App: React.FC = () => {
     );
   }
 
-  // 3) "/market" — Mevcut 5 Ekranlı B2B Market Yönetim Paneli + Kasiyer QR Doğrula
   return (
-    <div className="min-h-screen bg-[#FBF6EC] text-[#1F4D36]">
+    <div className="min-h-screen bg-[#F8F6F1] text-[#12261C] flex">
       <CashierQrModal
         isOpen={qrModalOpen}
         onClose={() => {
@@ -174,25 +170,33 @@ export const App: React.FC = () => {
         initialCode={qrModalInitialCode}
       />
 
-      <div className="max-w-[1296px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        <AppHeader
+      <MarketSidebar
+        activePage={activePage}
+        onSelectPage={setActivePage}
+        role={role}
+        snapshotDate={snapshotDate}
+        dataSource={dataSource}
+        onNavigateRoute={navigate}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <MarketTopbar
           activePage={activePage}
-          onSelectPage={setActivePage}
           role={role}
           onSelectRole={handleSelectRole}
           stores={stores}
           selectedStoreId={selectedStoreId}
           onSelectStore={setSelectedStoreId}
-          snapshotDate={snapshotDate}
-          dataSource={dataSource}
           onOpenQrModal={() => {
             setQrModalInitialCode(null);
             setQrModalOpen(true);
           }}
-          onNavigateRoute={navigate}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        <main className="pb-10">
+        <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 py-7">
           {activePage === "risk" && (
             <RiskAndPricingPage
               selectedStoreId={selectedStoreId}
@@ -217,16 +221,15 @@ export const App: React.FC = () => {
             />
           )}
         </main>
-
-        <footer className="border-t border-[#EADFC8] pt-5 pb-8 flex flex-wrap items-center justify-between gap-3 text-[12px] font-semibold text-[#4A5A50]">
-          <div>
-            <strong className="text-[#1F4D36]">EQUORA</strong> · B2B Market Operasyon &amp; MLOps Paneli (Hurdle ML + MaskablePPO RL + Newsvendor + 60G Twin + Faz 2B Harita)
-          </div>
-          <div>İki Taraflı Anonim QR Doğrulama · KVKK Uyumlu</div>
-        </footer>
       </div>
     </div>
   );
 };
+
+export const App: React.FC = () => (
+  <ToastProvider>
+    <AppShell />
+  </ToastProvider>
+);
 
 export default App;

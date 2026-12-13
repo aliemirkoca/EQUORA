@@ -3,26 +3,22 @@ import { QRCodeSVG } from "qrcode.react";
 import {
   ArrowRight,
   Check,
-  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
-  Home,
   Leaf,
   Minus,
-  Package,
   Plus,
   QrCode,
   Search,
   ShieldCheck,
-  ShoppingBag,
-  Snowflake,
-  Store,
-  Tag,
   X,
-  XCircle,
 } from "lucide-react";
 import { equoraApi } from "../api/client";
 import { EquoraLogo } from "../components/EquoraLogo";
+import { SkeletonRows } from "../components/SkeletonRows";
+import { useToast } from "../components/ToastProvider";
 import type {
   AppRoute,
   CustomerCatalogResponse,
@@ -30,7 +26,11 @@ import type {
   QrReservationListResponse,
   StoreInfo,
 } from "../types/equora";
-import { formatNumber, formatTL } from "../utils/formatters";
+import {
+  formatNumber,
+  formatProductNameTr,
+  formatTL,
+} from "../utils/formatters";
 
 interface CustomerPortalPageProps {
   stores: StoreInfo[];
@@ -49,6 +49,7 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
   initialTicket = null,
   onClearInitialTicket,
 }) => {
+  const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<ConsumerTab>(
     initialTicket ? "tickets" : "bundles"
   );
@@ -66,14 +67,7 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [modalTicket, setModalTicket] = useState<QrReservationItem | null>(initialTicket);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
-    }, 3200);
-  }, []);
+  const [demoBarOpen, setDemoBarOpen] = useState<boolean>(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -114,10 +108,15 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
     return items.filter(
       (x) =>
         x.product_name.toLowerCase().includes(q) ||
+        formatProductNameTr(x.product_name).toLowerCase().includes(q) ||
         x.category.toLowerCase().includes(q) ||
         x.district.toLowerCase().includes(q)
     );
   }, [catalog, searchQuery]);
+
+  const activeReservedTicket = useMemo(() => {
+    return (reservations?.items ?? []).find((r) => r.status === "RESERVED") ?? null;
+  }, [reservations]);
 
   const getQty = (id: string) => qtyMap[id] ?? 1;
   const setQty = (id: string, next: number, maxQty: number) => {
@@ -129,9 +128,10 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
 
   const handleReserve = async (
     type: "SURPRISE_BUNDLE" | "SINGLE_ITEM",
-    itemRefId: string
+    itemRefId: string,
+    forceQty?: number
   ) => {
-    const qty = getQty(itemRefId);
+    const qty = forceQty ?? getQty(itemRefId);
     setBusyId(itemRefId);
     setError(null);
     try {
@@ -142,9 +142,11 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
       });
       setModalTicket(ticket);
       await loadAll();
-      showToast(`QR biletiniz hazır: ${ticket.qr_code}`);
+      showToast(`Anonim QR biletiniz oluşturuldu: ${ticket.qr_code}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Rezervasyon başarısız.");
+      const msg = err instanceof Error ? err.message : "Rezervasyon başarısız.";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setBusyId(null);
     }
@@ -156,9 +158,11 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
     try {
       await equoraApi.cancelReservation(qrCode);
       await loadAll();
-      showToast(`${qrCode} iptal edildi ve stok tekrar açıldı.`);
+      showToast(`${qrCode} iptal edildi ve stok tekrar açıldı.`, "info");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "İptal başarısız.");
+      const msg = err instanceof Error ? err.message : "İptal başarısız.";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setBusyId(null);
     }
@@ -167,299 +171,259 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
   const handleCopy = (code: string) => {
     navigator.clipboard?.writeText(code).catch(() => {});
     setCopiedCode(code);
+    showToast(`${code} panoya kopyalandı.`, "info");
     window.setTimeout(() => setCopiedCode(null), 2000);
   };
 
   return (
-    <div className="min-h-screen bg-[#FBF6EC] text-[#1F4D36]">
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#1F4D36] text-[#FBF6EC] px-5 py-3.5 rounded-[14px] shadow-lg border border-[#8FD3A8]/30 flex items-center gap-2.5 text-[14px] font-bold">
-          <CheckCircle2 className="w-4 h-4 text-[#8FD3A8] shrink-0" />
-          <span>{toast}</span>
-        </div>
-      )}
-
-      {/* QR Bilet Onay Modalı */}
+    <div className="min-h-screen bg-[#F8F6F1] text-[#12261C] flex flex-col">
+      {/* Biniş-Kartı Tarzı QR Bilet Onay Modalı */}
       {modalTicket && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0F271B]/55 backdrop-blur-[1px] flex items-center justify-center p-4"
           onClick={() => setModalTicket(null)}
         >
           <div
-            className="bg-[#FBF6EC] border-2 border-[#1F4D36] rounded-[24px] max-w-md w-full p-6 space-y-5 shadow-2xl"
+            className="w-full max-w-sm bg-white border border-[#E4DFD3] rounded-[16px] overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-2">
+            {/* Üst Koyu Orman Şerit */}
+            <div className="bg-[#133122] text-[#F8F6F1] px-5 py-4 flex items-start justify-between gap-2">
               <div>
-                <span className="eq-chip-donation px-3 py-1 text-[11px]">
-                  Rezervasyon Onaylandı ✓
-                </span>
-                <h2 className="text-[20px] font-extrabold text-[#1F4D36] mt-2 leading-snug">
-                  {modalTicket.title}
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#74C69D]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#74C69D]" />
+                  Rezervasyon Onaylandı
+                </div>
+                <h2 className="font-serif text-[18px] font-semibold text-white mt-0.5 leading-snug">
+                  {formatProductNameTr(modalTicket.title)}
                 </h2>
-                <p className="text-[12px] font-bold text-[#4A5A50] mt-0.5">
+                <div className="text-[12px] text-[#C5D6CC] mt-0.5">
                   {modalTicket.store_label} · {modalTicket.pickup_window}
-                </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setModalTicket(null)}
-                className="p-2 rounded-[10px] hover:bg-[#EADFC8]/60 text-[#4A5A50]"
+                aria-label="Kapat"
+                className="p-1 rounded-[6px] text-[#C5D6CC] hover:bg-white/10 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="bg-white rounded-[20px] p-5 border border-[#EADFC8] flex flex-col items-center gap-3">
+            {/* Orta Özet */}
+            <div className="px-5 py-4 grid grid-cols-3 divide-x divide-[#E4DFD3] text-center text-[11.5px]">
+              <div>
+                <div className="text-[#52645B]">Kasada</div>
+                <div className="font-mono font-semibold text-[#12261C] eq-num mt-0.5">
+                  {modalTicket.discounted_total_tl <= 0
+                    ? "₺0,00"
+                    : formatTL(modalTicket.discounted_total_tl, 2)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[#52645B]">Tasarruf</div>
+                <div className="font-mono font-semibold text-[#2D6A4F] eq-num mt-0.5">
+                  {formatTL(modalTicket.savings_tl, 2)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[#52645B]">CO₂e</div>
+                <div className="font-mono font-semibold text-[#2D6A4F] eq-num mt-0.5">
+                  {modalTicket.co2_saved_kg.toFixed(1)} kg
+                </div>
+              </div>
+            </div>
+
+            {/* Kesikli Yırtma Çizgisi */}
+            <div className="eq-ticket-notch mx-0" />
+
+            {/* Alt QR Alanı */}
+            <div className="px-5 py-5 flex flex-col items-center gap-3.5 bg-white">
               <QRCodeSVG
                 value={modalTicket.qr_code}
-                size={180}
-                fgColor="#1F4D36"
+                size={168}
+                fgColor="#133122"
                 bgColor="#FFFFFF"
                 level="M"
               />
               <button
                 type="button"
                 onClick={() => handleCopy(modalTicket.qr_code)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-[12px] bg-[#FBF6EC] border border-[#EADFC8] text-[15px] font-extrabold text-[#1F4D36] tracking-wider hover:border-[#2F7D4F]"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[8px] bg-[#F8F6F1] border border-[#E4DFD3] font-mono text-[14px] font-semibold text-[#12261C] hover:border-[#1B4332]"
               >
                 <span>{modalTicket.qr_code}</span>
                 {copiedCode === modalTicket.qr_code ? (
-                  <Check className="w-4 h-4 text-[#2F7D4F]" />
+                  <Check className="w-3.5 h-3.5 text-[#2D6A4F]" />
                 ) : (
-                  <Copy className="w-4 h-4 text-[#4A5A50]" />
+                  <Copy className="w-3.5 h-3.5 text-[#52645B]" />
                 )}
               </button>
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#2F7D4F]">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                KVKK Anonim Bilet — İsim veya telefon içermez
+              <div className="inline-flex items-center gap-1.5 text-[11px] text-[#52645B]">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#2D6A4F]" />
+                KVKK Anonim Bilet · İsim veya telefon içermez
               </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 text-center text-[12px]">
-              <div className="bg-white rounded-[12px] p-2.5 border border-[#EADFC8]">
-                <div className="text-[#4A5A50] font-semibold">Kasada Ödenecek</div>
-                <div className="text-[15px] font-extrabold text-[#1F4D36]">
-                  {modalTicket.discounted_total_tl <= 0
-                    ? "Ücretsiz (₺0)"
-                    : formatTL(modalTicket.discounted_total_tl, 2)}
-                </div>
-              </div>
-              <div className="bg-white rounded-[12px] p-2.5 border border-[#EADFC8]">
-                <div className="text-[#4A5A50] font-semibold">Tasarruf</div>
-                <div className="text-[15px] font-extrabold text-[#2F7D4F]">
-                  {formatTL(modalTicket.savings_tl, 2)}
-                </div>
-              </div>
-              <div className="bg-white rounded-[12px] p-2.5 border border-[#EADFC8]">
-                <div className="text-[#4A5A50] font-semibold">Kurtarılan CO₂</div>
-                <div className="text-[15px] font-extrabold text-[#2F7D4F]">
-                  {modalTicket.co2_saved_kg.toFixed(1)} kg
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setModalTicket(null);
                   setActiveTab("tickets");
                 }}
-                className="eq-btn-primary flex-1 text-[13px]"
+                className="eq-btn-primary w-full text-[13px]"
               >
-                QR Kodlarıma Git
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const code = modalTicket.qr_code;
-                  setModalTicket(null);
-                  onVerifyInMarket(code);
-                }}
-                className="eq-btn-orange flex-1 text-[13px] inline-flex items-center justify-center gap-1.5"
-              >
-                <span>Kasada Doğrula</span>
-                <ArrowRight className="w-4 h-4" />
+                QR Biletlerime Git
               </button>
             </div>
           </div>
         </div>
       )}
 
-      <div className="max-w-[1296px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Müşteri Üst Barı (B2B'den tamamen izole sade tüketici başlığı) */}
-        <header className="relative overflow-hidden bg-[#1F4D36] text-[#FBF6EC] rounded-[24px] px-6 py-5 shadow-sm">
-          <EquoraLogo
-            width={170}
-            height={155}
-            watermark
-            className="pointer-events-none select-none absolute -right-4 -top-5 opacity-10"
-          />
+      {/* Hafif 60px Yapışkan Tüketici Üst Barı */}
+      <header className="sticky top-0 z-40 h-[60px] bg-[#133122] text-[#F8F6F1] border-b border-white/10">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-3">
+          <div className="flex items-center gap-4 min-w-0">
+            <button
+              type="button"
+              onClick={() => onNavigate("/")}
+              className="flex items-center gap-2.5 shrink-0"
+            >
+              <EquoraLogo width={28} height={26} />
+              <span className="text-[14px] font-semibold tracking-[0.22em] text-white">
+                EQUORA
+              </span>
+            </button>
 
-          <div className="relative z-10 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <button
-                type="button"
-                onClick={() => onNavigate("/")}
-                className="flex items-center gap-3 text-left group"
-              >
-                <EquoraLogo width={36} height={33} />
-                <div>
-                  <div className="text-[20px] font-extrabold tracking-[6px] leading-none text-[#FBF6EC]">
-                    EQUORA
-                  </div>
-                  <div className="text-[12px] font-semibold text-[#8FD3A8] mt-1">
-                    Kurtarma Pazarı · Müşteri &amp; Anonim QR
-                  </div>
-                </div>
-              </button>
+            <span className="hidden sm:inline-block w-px h-5 bg-white/15" />
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex items-center gap-2 bg-white/10 border border-white/15 rounded-[12px] px-3 py-1.5 min-h-[40px]">
-                  <Store className="w-4 h-4 text-[#8FD3A8]" />
-                  <select
-                    aria-label="Müşteri şube seçimi"
-                    value={selectedStoreId ?? ""}
-                    onChange={(e) =>
-                      setSelectedStoreId(e.target.value ? Number(e.target.value) : null)
-                    }
-                    className="bg-transparent text-[#FBF6EC] text-[13px] font-bold focus:outline-none cursor-pointer pr-1"
-                  >
-                    <option value="" className="text-[#1F4D36] bg-[#FBF6EC]">
-                      Tüm İstanbul Şubeleri
-                    </option>
-                    {stores.map((s) => (
-                      <option
-                        key={s.store_id}
-                        value={s.store_id}
-                        className="text-[#1F4D36] bg-[#FBF6EC]"
-                      >
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onNavigate("/")}
-                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-[12px] bg-white/10 hover:bg-white/20 text-[#CFE3D6] hover:text-white text-[13px] font-bold transition-colors"
-                >
-                  <Home className="w-4 h-4" />
-                  Anasayfa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate("/market")}
-                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-[12px] bg-white/10 hover:bg-white/20 text-[#CFE3D6] hover:text-white text-[13px] font-bold transition-colors"
-                >
-                  <Store className="w-4 h-4" />
-                  Market Paneli
-                </button>
-              </div>
-            </div>
-
-            {/* 3 Tüketici Sekmesi */}
-            <nav className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/15">
-              <button
-                type="button"
-                onClick={() => setActiveTab("bundles")}
-                className={`inline-flex items-center gap-2 px-4 min-h-[42px] rounded-[12px] text-[14px] font-bold transition-all ${
-                  activeTab === "bundles"
-                    ? "bg-[#FBF6EC] text-[#1F4D36]"
-                    : "text-[#CFE3D6] hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <ShoppingBag className="w-4 h-4" />
-                <span>Sürpriz Paketler</span>
-                {catalog && (
-                  <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[#2F7D4F] text-white">
-                    {catalog.bundles.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("singles")}
-                className={`inline-flex items-center gap-2 px-4 min-h-[42px] rounded-[12px] text-[14px] font-bold transition-all ${
-                  activeTab === "singles"
-                    ? "bg-[#FBF6EC] text-[#1F4D36]"
-                    : "text-[#CFE3D6] hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <Tag className="w-4 h-4" />
-                <span>Tekil İndirimli Ürünler</span>
-                {catalog && (
-                  <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[#F08A3C] text-[#1A1208]">
-                    {catalog.single_items.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("tickets")}
-                className={`inline-flex items-center gap-2 px-4 min-h-[42px] rounded-[12px] text-[14px] font-bold transition-all ${
-                  activeTab === "tickets"
-                    ? "bg-[#FBF6EC] text-[#1F4D36]"
-                    : "text-[#CFE3D6] hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <QrCode className="w-4 h-4" />
-                <span>QR Kodlarım</span>
-                {reservations && (
-                  <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-[#8FD3A8] text-[#1F4D36]">
-                    {reservations.active_count} aktif
-                  </span>
-                )}
-              </button>
-            </nav>
+            <select
+              aria-label="Semt seçimi"
+              value={selectedStoreId ?? ""}
+              onChange={(e) =>
+                setSelectedStoreId(e.target.value ? Number(e.target.value) : null)
+              }
+              className="bg-transparent text-[13px] font-medium text-[#D5E3DB] hover:text-white focus:outline-none cursor-pointer truncate max-w-[180px]"
+            >
+              <option value="" className="text-[#12261C] bg-white">
+                Tüm İstanbul
+              </option>
+              {stores.map((s) => (
+                <option key={s.store_id} value={s.store_id} className="text-[#12261C] bg-white">
+                  {s.label}
+                </option>
+              ))}
+            </select>
           </div>
-        </header>
 
+          <nav className="hidden md:flex items-center gap-1 text-[13px]">
+            {(
+              [
+                { key: "bundles", label: "Sürpriz Paketler" },
+                { key: "singles", label: "Tekil Ürünler" },
+                {
+                  key: "tickets",
+                  label:
+                    reservations && reservations.active_count > 0
+                      ? `QR Biletlerim (${reservations.active_count})`
+                      : "QR Biletlerim",
+                },
+              ] as const
+            ).map((t) => {
+              const active = activeTab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setActiveTab(t.key)}
+                  className={`px-3.5 py-1.5 rounded-[7px] transition-colors ${
+                    active
+                      ? "bg-white/15 text-white font-semibold"
+                      : "text-[#C5D6CC] hover:text-white font-medium"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <button
+            type="button"
+            onClick={() => onNavigate("/")}
+            className="text-[12.5px] font-medium text-[#C5D6CC] hover:text-white transition-colors shrink-0"
+          >
+            Anasayfa
+          </button>
+        </div>
+      </header>
+
+      {/* Mobil Alt Sekme Şeridi */}
+      <div className="md:hidden bg-white border-b border-[#E4DFD3] px-3 py-1.5 flex items-center justify-around text-[12.5px]">
+        {(
+          [
+            { key: "bundles", label: "Paketler" },
+            { key: "singles", label: "Tekil Ürünler" },
+            {
+              key: "tickets",
+              label: `Biletlerim (${reservations?.active_count ?? 0})`,
+            },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setActiveTab(t.key)}
+            className={`px-3 py-1.5 rounded-[6px] ${
+              activeTab === t.key
+                ? "bg-[#133122] text-white font-semibold"
+                : "text-[#52645B] font-medium"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Ana İçerik */}
+      <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
         {error && (
-          <div className="bg-[#FDE3CC] border border-[#C2410C]/30 text-[#8A3F05] rounded-[16px] px-5 py-4 text-[14px] font-bold">
+          <div className="bg-[#FDF0EC] border border-[#B93815]/30 text-[#B93815] rounded-[10px] px-4 py-3 text-[13px] font-medium">
             {error}
           </div>
         )}
 
-        {/* SEKME 1: Sürpriz Kurtarma Paketleri */}
+        {/* SEKME 1: Sürpriz & Ücretsiz Dayanışma Paketleri */}
         {activeTab === "bundles" && (
-          <section className="space-y-5">
-            <div className="flex flex-wrap items-end justify-between gap-4">
+          <section className="space-y-6">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4DFD3] pb-4">
               <div>
-                <h1 className="text-[28px] font-extrabold text-[#1F4D36]">
-                  Sürpriz &amp; Ücretsiz Dayanışma Paketleri
+                <h1 className="font-serif text-[28px] font-semibold tracking-tight text-[#12261C] leading-tight">
+                  Sürpriz &amp; Dayanışma Paketleri
                 </h1>
-                <p className="text-[15px] font-medium text-[#4A5A50] mt-1">
-                  Bağış havuzundan ayrılan <strong>ücretsiz (₺0)</strong> dayanışma kutularını
-                  veya %35–%50 indirimli sürpriz paketleri tek tıkla ayırıp anonim QR biletinizi alın.
+                <p className="text-[13.5px] text-[#52645B] mt-1">
+                  Ücretsiz dayanışma kutularını veya indirimli taze gıda paketlerini seçip tek
+                  tıkla anonim QR biletinizi alın.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1 border border-[#E4DFD3] bg-white rounded-[8px] p-0.5 text-[12.5px]">
                 {(
                   [
-                    { key: "ALL", label: "Tüm Kutular" },
+                    { key: "ALL", label: "Tümü" },
                     {
                       key: "FREE",
-                      label: `Ücretsiz Kutular (₺0 · ${catalog?.summary.available_free_boxes ?? 0})`,
+                      label: `Ücretsiz Dayanışma (${catalog?.summary.available_free_boxes ?? 0})`,
                     },
-                    { key: "PAID", label: "RL İndirimli Paketler" },
+                    { key: "PAID", label: "İndirimli Paketler" },
                   ] as const
                 ).map((f) => (
                   <button
                     key={f.key}
                     type="button"
                     onClick={() => setBundleFilter(f.key)}
-                    className={`px-3.5 min-h-[40px] rounded-[12px] text-[13px] font-extrabold transition-colors ${
+                    className={`px-3 py-1.5 rounded-[6px] font-medium transition-colors ${
                       bundleFilter === f.key
-                        ? f.key === "FREE"
-                          ? "bg-[#2F7D4F] text-white"
-                          : "bg-[#1F4D36] text-[#FBF6EC]"
-                        : "bg-white text-[#4A5A50] border border-[#EADFC8] hover:border-[#1F4D36]/40"
+                        ? "bg-[#133122] text-white"
+                        : "text-[#52645B] hover:text-[#12261C]"
                     }`}
                   >
                     {f.label}
@@ -469,9 +433,7 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
             </div>
 
             {loading && !catalog ? (
-              <div className="eq-card p-12 text-center text-[#4A5A50] font-bold">
-                Sürpriz paketler yükleniyor...
-              </div>
+              <SkeletonRows rows={4} columns={3} />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {(catalog?.bundles ?? [])
@@ -487,118 +449,108 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
                     const qty = isFree ? 1 : getQty(b.bundle_id);
                     const maxQty = isFree ? 1 : Math.min(3, b.available_boxes);
                     const soldOut = b.available_boxes <= 0;
+
                     return (
                       <article
                         key={b.bundle_id}
-                        className={`rounded-[20px] p-5 flex flex-col justify-between gap-4 shadow-sm ${
-                          isFree
-                            ? "bg-gradient-to-b from-[#D9EFE1]/45 to-white border-2 border-[#2F7D4F]"
-                            : "eq-card"
-                        }`}
+                        className="bg-white border border-[#E4DFD3] rounded-[12px] overflow-hidden flex flex-col justify-between"
                       >
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            {isFree ? (
-                              <span className="px-3 py-1 rounded-full bg-[#2F7D4F] text-white text-[12px] font-extrabold">
-                                ÜCRETSİZ · ₺0
+                        <div>
+                          <div
+                            className={`h-1 w-full ${
+                              isFree ? "bg-[#133122]" : "bg-[#D96B27]"
+                            }`}
+                          />
+                          <div className="p-5 space-y-3.5">
+                            <div className="flex items-center justify-between gap-2 text-[12px]">
+                              <span
+                                className={`font-mono font-semibold eq-num ${
+                                  isFree ? "text-[#1B4332]" : "text-[#D96B27]"
+                                }`}
+                              >
+                                {isFree ? "Ücretsiz Dayanışma · ₺0" : `-%${b.discount_pct} İndirim`}
                               </span>
-                            ) : (
-                              <span className="eq-chip-discount px-3 py-1 text-[12px]">
-                                -%{b.discount_pct} İndirim
-                              </span>
-                            )}
-                            <span
-                              className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full ${
-                                isFree
-                                  ? "bg-white text-[#1F4D36] border border-[#2F7D4F]/30"
-                                  : "bg-[#D9EFE1] text-[#1F4D36]"
-                              }`}
-                            >
-                              {isFree ? "KVKK Anonim Dayanışma" : b.badge}
-                            </span>
-                          </div>
-                          <div>
-                            <div className="text-[12px] font-bold text-[#2F7D4F]">
-                              {b.store_label}
+                              <span className="text-[#52645B]">{b.district}</span>
                             </div>
-                            <h2 className="text-[18px] font-extrabold text-[#1F4D36] mt-0.5 leading-snug">
-                              {b.title}
-                            </h2>
-                            <p className="text-[13px] font-semibold text-[#4A5A50] mt-1">
-                              {b.description_tr}
-                            </p>
-                          </div>
 
-                          <div className="bg-[#FBF6EC] rounded-[12px] p-3 border border-[#EADFC8]/70 space-y-1.5">
-                            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#4A5A50]">
-                              Paket İçeriği
+                            <div>
+                              <h2 className="font-serif text-[18px] font-semibold text-[#12261C] leading-snug">
+                                {b.title}
+                              </h2>
+                              <p className="text-[12.5px] text-[#52645B] mt-1 leading-relaxed">
+                                {b.description_tr}
+                              </p>
                             </div>
-                            <div className="flex flex-wrap gap-1.5">
+
+                            <ul className="space-y-1.5 pt-2 border-t border-[#E4DFD3] text-[12.5px] text-[#12261C]">
                               {b.items_summary.map((item, idx) => (
-                                <span
+                                <li
                                   key={`${b.bundle_id}-item-${idx}`}
-                                  className="text-[11px] font-bold bg-white border border-[#EADFC8] text-[#1F4D36] px-2 py-0.5 rounded-full"
+                                  className="flex items-center gap-2"
                                 >
-                                  {item}
-                                </span>
+                                  <span className="w-1 h-1 rounded-full bg-[#2D6A4F] shrink-0" />
+                                  <span className="truncate">{formatProductNameTr(item)}</span>
+                                </li>
                               ))}
-                            </div>
-                          </div>
+                            </ul>
 
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-bold text-[#4A5A50]">
-                            <span className="inline-flex items-center gap-1">
-                              <Clock className="w-3.5 h-3.5 text-[#2F7D4F]" />
-                              {b.pickup_window}
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-[#2F7D4F]">
-                              <Leaf className="w-3.5 h-3.5" />
-                              {(b.co2_saved_kg * qty).toFixed(1)} kg CO₂e
-                            </span>
+                            <div className="flex items-center justify-between text-[12px] text-[#52645B] pt-1">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Clock className="w-3.5 h-3.5 text-[#2D6A4F]" />
+                                {b.pickup_window}
+                              </span>
+                              <span className="inline-flex items-center gap-1 font-mono text-[#2D6A4F] eq-num">
+                                <Leaf className="w-3.5 h-3.5" />
+                                {(b.co2_saved_kg * qty).toFixed(1)} kg CO₂e
+                              </span>
+                            </div>
                           </div>
                         </div>
 
-                        <div className="pt-3 border-t border-[#EADFC8] space-y-3">
+                        <div className="px-5 py-4 border-t border-[#E4DFD3] bg-[#F8F6F1]/50 space-y-3">
                           <div className="flex items-center justify-between gap-2">
                             <div>
-                              <div className="text-[12px] font-bold text-[#4A5A50] line-through">
-                                {formatTL(b.original_price_tl * qty, 2)}
+                              <div className="flex items-baseline gap-2">
+                                <span
+                                  className={`font-mono text-[20px] font-semibold eq-num leading-none ${
+                                    isFree ? "text-[#1B4332]" : "text-[#12261C]"
+                                  }`}
+                                >
+                                  {isFree
+                                    ? "₺0,00"
+                                    : formatTL(b.discounted_price_tl * qty, 2)}
+                                </span>
+                                <span className="font-mono text-[12px] text-[#52645B] line-through eq-num">
+                                  {formatTL(b.original_price_tl * qty, 2)}
+                                </span>
                               </div>
-                              <div
-                                className={`text-[22px] font-extrabold leading-none ${
-                                  isFree ? "text-[#2F7D4F]" : "text-[#1F4D36]"
-                                }`}
-                              >
-                                {isFree
-                                  ? "Ücretsiz (₺0)"
-                                  : formatTL(b.discounted_price_tl * qty, 2)}
-                              </div>
-                              <div className="text-[11px] font-extrabold text-[#C2410C] mt-1">
+                              <div className="text-[11.5px] text-[#52645B] font-mono eq-num mt-1">
                                 Kalan {b.available_boxes} / {b.total_boxes} kutu
                               </div>
                             </div>
 
                             {!soldOut && isFree && (
-                              <span className="text-[11px] font-extrabold bg-[#D9EFE1] text-[#1F4D36] px-2.5 py-1 rounded-[10px]">
-                                Adil Paylaşım: 1 Kutu
+                              <span className="text-[11.5px] font-medium text-[#1B4332]">
+                                Kişi başı 1 kutu
                               </span>
                             )}
 
                             {!soldOut && !isFree && (
-                              <div className="inline-flex items-center gap-1.5 bg-[#FBF6EC] border border-[#EADFC8] rounded-[12px] p-1">
+                              <div className="inline-flex items-center gap-1 bg-white border border-[#E4DFD3] rounded-[8px] p-0.5">
                                 <button
                                   type="button"
                                   onClick={() => setQty(b.bundle_id, qty - 1, maxQty)}
-                                  className="w-8 h-8 rounded-[8px] hover:bg-white flex items-center justify-center text-[#1F4D36]"
+                                  className="w-7 h-7 rounded-[6px] hover:bg-[#F8F6F1] flex items-center justify-center text-[#12261C]"
                                 >
                                   <Minus className="w-3.5 h-3.5" />
                                 </button>
-                                <span className="w-6 text-center text-[14px] font-extrabold">
+                                <span className="w-6 text-center font-mono text-[13px] font-semibold eq-num">
                                   {qty}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => setQty(b.bundle_id, qty + 1, maxQty)}
-                                  className="w-8 h-8 rounded-[8px] hover:bg-white flex items-center justify-center text-[#1F4D36]"
+                                  className="w-7 h-7 rounded-[6px] hover:bg-[#F8F6F1] flex items-center justify-center text-[#12261C]"
                                 >
                                   <Plus className="w-3.5 h-3.5" />
                                 </button>
@@ -609,19 +561,19 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
                           <button
                             type="button"
                             disabled={soldOut || busyId === b.bundle_id}
-                            onClick={() => void handleReserve("SURPRISE_BUNDLE", b.bundle_id)}
-                            className={`${
-                              isFree ? "eq-btn-primary" : "eq-btn-orange"
-                            } w-full text-[14px] inline-flex items-center justify-center gap-2 disabled:opacity-50`}
+                            onClick={() =>
+                              void handleReserve("SURPRISE_BUNDLE", b.bundle_id, qty)
+                            }
+                            className="eq-btn-primary w-full text-[13px] inline-flex items-center justify-center gap-2 disabled:opacity-45"
                           >
-                            <QrCode className="w-4 h-4" />
+                            <QrCode className="w-3.5 h-3.5 text-[#74C69D]" />
                             {busyId === b.bundle_id
-                              ? "QR Bilet Oluşturuluyor..."
+                              ? "Bilet Hazırlanıyor..."
                               : soldOut
                               ? "Tükendi"
                               : isFree
-                              ? "Ücretsiz Ayır & QR Oluştur"
-                              : "Paketi Ayır & QR Oluştur"}
+                              ? "Ücretsiz QR Bilet Al"
+                              : "QR ile Ayır"}
                           </button>
                         </div>
                       </article>
@@ -632,59 +584,44 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
           </section>
         )}
 
-        {/* SEKME 2: Tekil RL İndirimli Ürünler */}
+        {/* SEKME 2: Tekil İndirimli Ürünler */}
         {activeTab === "singles" && (
           <section className="space-y-5">
-            <div>
-              <h1 className="text-[28px] font-extrabold text-[#1F4D36]">
-                Tekil İndirimli Ürünler
-              </h1>
-              <p className="text-[15px] font-medium text-[#4A5A50] mt-1">
-                Dinamik fiyatlama ile indirime giren ürünleri tek tek seçip anonim QR biletinizle
-                mağazadan teslim alın.
-              </p>
-            </div>
-
-            <div className="eq-card p-4 flex flex-wrap items-center gap-3">
-              <div className="relative flex-1 min-w-[220px]">
-                <Search className="w-4 h-4 text-[#4A5A50] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Ürün veya kategori ara..."
-                  className="w-full min-h-[42px] pl-10 pr-4 rounded-[12px] bg-[#FBF6EC] border border-[#EADFC8] text-[14px] font-semibold text-[#1F4D36] focus:outline-none focus:border-[#2F7D4F]"
-                />
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4DFD3] pb-4">
+              <div>
+                <h1 className="font-serif text-[28px] font-semibold tracking-tight text-[#12261C] leading-tight">
+                  Tekil İndirimli Ürünler
+                </h1>
+                <p className="text-[13.5px] text-[#52645B] mt-1">
+                  Bugüne özel fiyatlanan taze ürünleri adet bazlı seçin ve anonim QR biletinizle
+                  kasadan alın.
+                </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory(null)}
-                  className={`px-3 py-1.5 rounded-full text-[12px] font-extrabold ${
-                    selectedCategory === null
-                      ? "bg-[#1F4D36] text-[#FBF6EC]"
-                      : "bg-[#FBF6EC] text-[#4A5A50] border border-[#EADFC8]"
-                  }`}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#52645B] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Ürün veya semt ara..."
+                    className="h-9 w-52 pl-8 pr-3 rounded-[8px] bg-white border border-[#E4DFD3] text-[12.5px] focus:outline-none focus:border-[#1B4332]"
+                  />
+                </div>
+                <select
+                  aria-label="Kategori filtresi"
+                  value={selectedCategory ?? ""}
+                  onChange={(e) => setSelectedCategory(e.target.value || null)}
+                  className="h-9 px-3 rounded-[8px] bg-white border border-[#E4DFD3] text-[12.5px] font-medium focus:outline-none focus:border-[#1B4332]"
                 >
-                  Tümü
-                </button>
-                {(catalog?.categories ?? []).map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() =>
-                      setSelectedCategory((prev) => (prev === cat ? null : cat))
-                    }
-                    className={`px-3 py-1.5 rounded-full text-[12px] font-extrabold ${
-                      selectedCategory === cat
-                        ? "bg-[#1F4D36] text-[#FBF6EC]"
-                        : "bg-[#FBF6EC] text-[#4A5A50] border border-[#EADFC8]"
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
+                  <option value="">Tüm Kategoriler</option>
+                  {(catalog?.categories ?? []).map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -696,65 +633,58 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
                 return (
                   <article
                     key={item.batch_id}
-                    className="eq-card p-5 flex flex-col justify-between gap-3.5"
+                    className="bg-white border border-[#E4DFD3] rounded-[12px] p-5 flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="eq-chip-discount px-2.5 py-0.5 text-[12px]">
+                      <div className="flex items-center justify-between text-[12px]">
+                        <span className="font-mono font-semibold text-[#D96B27] eq-num">
                           -%{item.discount_pct} İndirim
                         </span>
-                        {item.requires_cold_chain && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#8A3F05] bg-[#FDE3CC]/60 px-2 py-0.5 rounded-full">
-                            <Snowflake className="w-3 h-3" />
-                            +4°C
-                          </span>
-                        )}
-                      </div>
-                      <h2 className="text-[17px] font-extrabold text-[#1F4D36] leading-snug">
-                        {item.product_name}
-                      </h2>
-                      <div className="text-[12px] font-semibold text-[#4A5A50]">
-                        {item.store_label} · {item.category} · SKT: {item.days_to_expiry} gün
-                      </div>
-                      <div className="flex items-center justify-between text-[12px] font-bold">
-                        <span className="inline-flex items-center gap-1 text-[#4A5A50]">
-                          <Package className="w-3.5 h-3.5" />
-                          {item.available_qty} adet mevcut
+                        <span className="text-[#52645B] font-mono text-[11.5px] eq-num">
+                          SKT {item.days_to_expiry} gün
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[#2F7D4F]">
-                          <Leaf className="w-3.5 h-3.5" />
+                      </div>
+                      <h2 className="font-semibold text-[15px] text-[#12261C] leading-snug">
+                        {formatProductNameTr(item.product_name)}
+                      </h2>
+                      <div className="text-[12px] text-[#52645B]">
+                        {item.store_label} · {item.category}
+                      </div>
+                      <div className="flex items-center justify-between text-[12px] text-[#52645B] font-mono eq-num pt-1">
+                        <span>{item.available_qty} adet stokta</span>
+                        <span className="text-[#2D6A4F]">
                           {(item.unit_co2_kg * qty).toFixed(2)} kg CO₂e
                         </span>
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-[#EADFC8] space-y-3">
+                    <div className="pt-3 border-t border-[#E4DFD3] space-y-3">
                       <div className="flex items-center justify-between">
                         <div>
-                          <div className="text-[12px] font-bold text-[#4A5A50] line-through">
+                          <div className="font-mono text-[11.5px] text-[#52645B] line-through eq-num">
                             {formatTL(item.original_price_tl * qty, 2)}
                           </div>
-                          <div className="text-[20px] font-extrabold text-[#1F4D36]">
+                          <div className="font-mono text-[18px] font-semibold text-[#12261C] eq-num leading-none mt-0.5">
                             {formatTL(item.discounted_price_tl * qty, 2)}
                           </div>
                         </div>
 
                         {!soldOut && (
-                          <div className="inline-flex items-center gap-1 bg-[#FBF6EC] border border-[#EADFC8] rounded-[10px] p-1">
+                          <div className="inline-flex items-center gap-1 bg-[#F8F6F1] border border-[#E4DFD3] rounded-[8px] p-0.5">
                             <button
                               type="button"
                               onClick={() => setQty(item.batch_id, qty - 1, maxQty)}
-                              className="w-7 h-7 rounded-[8px] hover:bg-white flex items-center justify-center"
+                              className="w-7 h-7 rounded-[6px] hover:bg-white flex items-center justify-center"
                             >
                               <Minus className="w-3.5 h-3.5" />
                             </button>
-                            <span className="w-6 text-center text-[13px] font-extrabold">
+                            <span className="w-6 text-center font-mono text-[13px] font-semibold eq-num">
                               {qty}
                             </span>
                             <button
                               type="button"
                               onClick={() => setQty(item.batch_id, qty + 1, maxQty)}
-                              className="w-7 h-7 rounded-[8px] hover:bg-white flex items-center justify-center"
+                              className="w-7 h-7 rounded-[6px] hover:bg-white flex items-center justify-center"
                             >
                               <Plus className="w-3.5 h-3.5" />
                             </button>
@@ -765,15 +695,14 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
                       <button
                         type="button"
                         disabled={soldOut || busyId === item.batch_id}
-                        onClick={() => void handleReserve("SINGLE_ITEM", item.batch_id)}
-                        className="eq-btn-primary w-full text-[13px] inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                        onClick={() => void handleReserve("SINGLE_ITEM", item.batch_id, qty)}
+                        className="eq-btn-primary w-full !min-h-[36px] text-[12.5px] disabled:opacity-45"
                       >
-                        <QrCode className="w-4 h-4" />
                         {busyId === item.batch_id
                           ? "Ayrılıyor..."
                           : soldOut
                           ? "Tükendi"
-                          : "Ayır & QR Oluştur"}
+                          : "QR ile Ayır"}
                       </button>
                     </div>
                   </article>
@@ -783,55 +712,49 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
           </section>
         )}
 
-        {/* SEKME 3: QR Kodlarım */}
+        {/* SEKME 3: Boarding-Pass / Apple Wallet Tarzı QR Biletlerim */}
         {activeTab === "tickets" && (
-          <section className="space-y-5">
-            <div className="flex flex-wrap items-end justify-between gap-4">
+          <section className="space-y-6">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4DFD3] pb-4">
               <div>
-                <h1 className="text-[28px] font-extrabold text-[#1F4D36]">
+                <h1 className="font-serif text-[28px] font-semibold tracking-tight text-[#12261C] leading-tight">
                   QR Kurtarma Biletlerim
                 </h1>
-                <p className="text-[15px] font-medium text-[#4A5A50] mt-1">
-                  Mağaza kasasında QR kodunuzu gösterin; kasiyer anonim kodu doğrulayınca
-                  biletiniz otomatik <strong>Teslim Alındı ✓</strong> olur.
+                <p className="text-[13.5px] text-[#52645B] mt-1">
+                  Mağaza kasasında biletinizi gösterin; teslim tamamlandığında durum otomatik
+                  güncellenir.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => void loadAll()}
-                className="eq-btn-secondary px-4 text-[13px]"
+                className="eq-btn-secondary px-3.5 !min-h-[36px] text-[12.5px]"
               >
                 Durumları Yenile
               </button>
             </div>
 
-            {/* Kişisel Etki Özeti */}
+            {/* Tek Yatay Hairline Kişisel Etki Şeridi */}
             {reservations && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="eq-card p-5">
-                  <div className="text-[13px] font-bold text-[#4A5A50]">
-                    Aktif / Teslim Alınan Bilet
-                  </div>
-                  <div className="text-[30px] font-extrabold text-[#1F4D36] mt-1">
+              <div className="bg-white border border-[#E4DFD3] rounded-[12px] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E4DFD3]">
+                <div className="p-4 sm:p-5">
+                  <div className="text-[12px] text-[#52645B]">Aktif / Teslim Alınan Bilet</div>
+                  <div className="font-mono text-[22px] font-semibold text-[#12261C] eq-num mt-1">
                     {reservations.active_count} aktif{" "}
-                    <span className="text-[16px] text-[#2F7D4F]">
+                    <span className="text-[14px] text-[#2D6A4F] font-normal">
                       · {reservations.picked_up_count} teslim
                     </span>
                   </div>
                 </div>
-                <div className="eq-card p-5">
-                  <div className="text-[13px] font-bold text-[#4A5A50]">
-                    Toplam Bütçe Tasarrufunuz
-                  </div>
-                  <div className="text-[30px] font-extrabold text-[#2F7D4F] mt-1">
+                <div className="p-4 sm:p-5">
+                  <div className="text-[12px] text-[#52645B]">Toplam Bütçe Tasarrufunuz</div>
+                  <div className="font-mono text-[22px] font-semibold text-[#1B4332] eq-num mt-1">
                     {formatTL(reservations.total_savings_tl, 2)}
                   </div>
                 </div>
-                <div className="eq-card p-5">
-                  <div className="text-[13px] font-bold text-[#4A5A50]">
-                    Önlediğiniz Karbon Salımı
-                  </div>
-                  <div className="text-[30px] font-extrabold text-[#2F7D4F] mt-1">
+                <div className="p-4 sm:p-5">
+                  <div className="text-[12px] text-[#52645B]">Önlediğiniz Karbon Salımı</div>
+                  <div className="font-mono text-[22px] font-semibold text-[#2D6A4F] eq-num mt-1">
                     {formatNumber(reservations.total_co2_saved_kg, 2)} kg CO₂e
                   </div>
                 </div>
@@ -839,138 +762,138 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
             )}
 
             {!reservations || reservations.items.length === 0 ? (
-              <div className="eq-card p-12 text-center space-y-4">
-                <QrCode className="w-12 h-12 text-[#8FD3A8] mx-auto" />
-                <div className="text-[19px] font-extrabold text-[#1F4D36]">
-                  Henüz oluşturulmuş QR biletiniz yok
+              <div className="bg-white border border-[#E4DFD3] rounded-[12px] p-12 text-center space-y-3">
+                <QrCode className="w-10 h-10 text-[#8FA89B] mx-auto" />
+                <div className="font-serif text-[20px] font-semibold text-[#12261C]">
+                  Henüz QR biletiniz yok
                 </div>
-                <p className="text-[14px] font-semibold text-[#4A5A50] max-w-md mx-auto">
-                  Sürpriz Paketler veya Tekil İndirimli Ürünler sekmesinden dilediğiniz
-                  paketi ayırarak anında anonim QR biletinizi oluşturabilirsiniz.
+                <p className="text-[13.5px] text-[#52645B] max-w-md mx-auto">
+                  Sürpriz Paketler veya Tekil Ürünler sekmesinden dilediğiniz ürünü ayırarak
+                  anında anonim QR biletinizi oluşturabilirsiniz.
                 </p>
                 <button
                   type="button"
                   onClick={() => setActiveTab("bundles")}
-                  className="eq-btn-orange px-6 text-[14px]"
+                  className="eq-btn-primary px-5 text-[13px]"
                 >
-                  Sürpriz Paketlere Göz At
+                  Paketlere Göz At
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {reservations.items.map((r) => {
                   const isReserved = r.status === "RESERVED";
                   const isPickedUp = r.status === "PICKED_UP";
+                  const isCancelled = r.status === "CANCELLED";
+
                   return (
                     <article
                       key={r.qr_code}
-                      className={`eq-card p-5 flex flex-col sm:flex-row gap-5 items-center sm:items-stretch ${
-                        isPickedUp
-                          ? "border-[#2F7D4F] bg-[#D9EFE1]/20"
-                          : r.status === "CANCELLED"
-                          ? "opacity-70"
-                          : ""
+                      className={`bg-white border border-[#E4DFD3] rounded-[16px] overflow-hidden flex flex-col justify-between shadow-sm ${
+                        isCancelled ? "opacity-65" : ""
                       }`}
                     >
-                      {/* Sol: Gerçek SVG QR */}
-                      <div className="bg-white rounded-[16px] p-3.5 border border-[#EADFC8] flex flex-col items-center justify-center gap-2 shrink-0">
+                      {/* Biniş Kartı Üst Koyu Orman Şerit */}
+                      <div className="bg-[#133122] text-[#F8F6F1] px-5 py-4 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                          <span className="text-[#C5D6CC] truncate">{r.store_label}</span>
+                          <span
+                            className={`inline-flex items-center gap-1.5 font-medium shrink-0 ${
+                              isReserved
+                                ? "text-[#F4A261]"
+                                : isPickedUp
+                                ? "text-[#74C69D]"
+                                : "text-[#8FA89B]"
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                isReserved
+                                  ? "bg-[#F4A261]"
+                                  : isPickedUp
+                                  ? "bg-[#74C69D]"
+                                  : "bg-[#8FA89B]"
+                              }`}
+                            />
+                            {isReserved
+                              ? "Kasada Bekliyor"
+                              : isPickedUp
+                              ? "Teslim Alındı"
+                              : "İptal Edildi"}
+                          </span>
+                        </div>
+                        <h3 className="font-serif text-[17px] font-semibold text-white leading-snug">
+                          {formatProductNameTr(r.title)}
+                        </h3>
+                        <div className="text-[11.5px] text-[#C5D6CC] inline-flex items-center gap-1.5">
+                          <Clock className="w-3 h-3 text-[#74C69D]" />
+                          {r.pickup_window}
+                        </div>
+                      </div>
+
+                      {/* Orta Bölüm: Ürünler + Tasarruf */}
+                      <div className="px-5 py-4 space-y-3 flex-1">
+                        <ul className="space-y-1 text-[12.5px] text-[#12261C]">
+                          {r.items_summary.slice(0, 4).map((it, idx) => (
+                            <li
+                              key={`${r.qr_code}-it-${idx}`}
+                              className="flex items-center gap-2"
+                            >
+                              <span className="w-1 h-1 rounded-full bg-[#2D6A4F] shrink-0" />
+                              <span className="truncate">{formatProductNameTr(it)}</span>
+                            </li>
+                          ))}
+                        </ul>
+
+                        <div className="pt-2.5 border-t border-[#E4DFD3] flex items-baseline justify-between text-[12.5px]">
+                          <span className="font-mono font-semibold text-[#12261C] eq-num">
+                            {r.discounted_total_tl <= 0
+                              ? "Ücretsiz (₺0)"
+                              : formatTL(r.discounted_total_tl, 2)}
+                          </span>
+                          <span className="font-mono text-[#2D6A4F] text-[12px] eq-num">
+                            -{formatTL(r.savings_tl, 2)} · {r.co2_saved_kg.toFixed(1)} kg CO₂e
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Kesikli Biniş-Kartı Yırtma Çizgisi */}
+                      <div className="eq-ticket-notch" />
+
+                      {/* Alt Bölüm: Merkezde SVG QR + Kod + Sade İptal Linki (0 geliştirici butonu!) */}
+                      <div className="px-5 py-5 flex flex-col items-center gap-3 bg-white">
                         <QRCodeSVG
                           value={r.qr_code}
-                          size={146}
-                          fgColor={isReserved ? "#1F4D36" : "#6B7280"}
+                          size={140}
+                          fgColor={isReserved ? "#133122" : "#8FA89B"}
                           bgColor="#FFFFFF"
                           level="M"
                         />
+
                         <button
                           type="button"
                           onClick={() => handleCopy(r.qr_code)}
-                          className="inline-flex items-center gap-1.5 text-[12px] font-extrabold text-[#1F4D36] bg-[#FBF6EC] px-2.5 py-1 rounded-[8px] border border-[#EADFC8]"
+                          className="inline-flex items-center gap-1.5 font-mono text-[13px] font-semibold text-[#12261C] bg-[#F8F6F1] border border-[#E4DFD3] px-3 py-1 rounded-[6px] hover:border-[#1B4332]"
                         >
                           <span>{r.qr_code}</span>
                           {copiedCode === r.qr_code ? (
-                            <Check className="w-3.5 h-3.5 text-[#2F7D4F]" />
+                            <Check className="w-3.5 h-3.5 text-[#2D6A4F]" />
                           ) : (
-                            <Copy className="w-3.5 h-3.5 text-[#4A5A50]" />
+                            <Copy className="w-3.5 h-3.5 text-[#52645B]" />
                           )}
                         </button>
-                      </div>
 
-                      {/* Sağ: Bilet Bilgisi & Durum */}
-                      <div className="flex-1 flex flex-col justify-between gap-3 w-full">
-                        <div className="space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            {isReserved && (
-                              <span className="eq-chip-discount px-3 py-1 text-[11px]">
-                                Kasada Bekliyor
-                              </span>
-                            )}
-                            {isPickedUp && (
-                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#2F7D4F] text-white text-[11px] font-extrabold">
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                Teslim Alındı ✓
-                              </span>
-                            )}
-                            {r.status === "CANCELLED" && (
-                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gray-200 text-gray-700 text-[11px] font-extrabold">
-                                <XCircle className="w-3.5 h-3.5" />
-                                İptal Edildi
-                              </span>
-                            )}
-                            <span className="text-[12px] font-bold text-[#4A5A50]">
-                              {r.quantity} adet
-                            </span>
-                          </div>
-
-                          <h3 className="text-[17px] font-extrabold text-[#1F4D36] leading-snug">
-                            {r.title}
-                          </h3>
-                          <div className="text-[12px] font-semibold text-[#4A5A50]">
-                            {r.store_label} · {r.pickup_window}
-                          </div>
-
-                          <div className="flex flex-wrap gap-1">
-                            {r.items_summary.slice(0, 4).map((it, idx) => (
-                              <span
-                                key={`${r.qr_code}-s-${idx}`}
-                                className="text-[11px] font-bold bg-[#FBF6EC] border border-[#EADFC8] text-[#1F4D36] px-2 py-0.5 rounded-full"
-                              >
-                                {it}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="pt-2.5 border-t border-[#EADFC8] space-y-2.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-                            <span className="font-extrabold text-[#1F4D36]">
-                              {r.discounted_total_tl <= 0
-                                ? "Ücretsiz Dayanışma (₺0)"
-                                : `Ödenecek: ${formatTL(r.discounted_total_tl, 2)}`}
-                            </span>
-                            <span className="font-bold text-[#2F7D4F]">
-                              -{formatTL(r.savings_tl, 2)} · {r.co2_saved_kg.toFixed(1)} kg CO₂e
-                            </span>
-                          </div>
-
+                        <div className="w-full flex items-center justify-between text-[11.5px] text-[#52645B] pt-1">
+                          <span>{r.quantity} adet · KVKK Anonim</span>
                           {isReserved && (
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                onClick={() => onVerifyInMarket(r.qr_code)}
-                                className="eq-btn-primary flex-1 !min-h-[38px] text-[12px] inline-flex items-center justify-center gap-1.5"
-                              >
-                                <span>Market Panelinde Doğrula</span>
-                                <ArrowRight className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busyId === r.qr_code}
-                                onClick={() => void handleCancel(r.qr_code)}
-                                className="eq-btn-secondary px-3 !min-h-[38px] text-[12px]"
-                              >
-                                İptal Et
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              disabled={busyId === r.qr_code}
+                              onClick={() => void handleCancel(r.qr_code)}
+                              className="text-[#B93815] hover:underline font-medium disabled:opacity-45"
+                            >
+                              İptal Et
+                            </button>
                           )}
                         </div>
                       </div>
@@ -981,7 +904,54 @@ export const CustomerPortalPage: React.FC<CustomerPortalPageProps> = ({
             )}
           </section>
         )}
-      </div>
+      </main>
+
+      {/* Sayfa Altında Zarif, Daraltılabilir Jüri Demo Çubuğu (Biletin dışına alındı) */}
+      <footer className="border-t border-[#E4DFD3] bg-white mt-auto">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#52645B]">
+            <span>KVKK Uyumlu Anonim Kurtarma · Kişisel veri toplanmaz</span>
+            <button
+              type="button"
+              onClick={() => setDemoBarOpen((o) => !o)}
+              className="inline-flex items-center gap-1 text-[#52645B] hover:text-[#12261C] font-medium"
+            >
+              <span>Jüri Demo Kısayolu</span>
+              {demoBarOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
+
+          {demoBarOpen && (
+            <div className="mt-2.5 pt-2.5 border-t border-[#E4DFD3] flex flex-wrap items-center justify-between gap-3 text-[12px]">
+              <span className="text-[#52645B]">
+                {activeReservedTicket
+                  ? `Aktif bilet (${activeReservedTicket.qr_code}) kasiyer doğrulama ekranında test edilebilir.`
+                  : "Kasiyer QR doğrulamasını denemek için önce bir paket ayırtın veya doğrudan mağaza panelini açın."}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  activeReservedTicket
+                    ? onVerifyInMarket(activeReservedTicket.qr_code)
+                    : onNavigate("/market")
+                }
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1B4332] hover:underline"
+              >
+                <span>
+                  {activeReservedTicket
+                    ? `${activeReservedTicket.qr_code} kodunu kasiyer ekranında test et`
+                    : "Mağaza paneline geç"}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      </footer>
     </div>
   );
 };

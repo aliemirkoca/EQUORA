@@ -9,13 +9,15 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { CheckCircle2, Info, RotateCcw, Search } from "lucide-react";
+import { Info, RotateCcw, Search } from "lucide-react";
 import { equoraApi } from "../api/client";
-import { KpiCard } from "../components/KpiCard";
+import { SkeletonMetricStrip, SkeletonRows } from "../components/SkeletonRows";
+import { useToast } from "../components/ToastProvider";
 import type { SmartReorderItem, SmartReorderResponse } from "../types/equora";
 import {
   formatNumber,
   formatPct,
+  formatProductNameTr,
   formatSignedPct,
   formatTL,
 } from "../utils/formatters";
@@ -27,6 +29,7 @@ interface SmartReorderPageProps {
 export const SmartReorderPage: React.FC<SmartReorderPageProps> = ({
   selectedStoreId,
 }) => {
+  const { showToast } = useToast();
   const [data, setData] = useState<SmartReorderResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,14 +39,7 @@ export const SmartReorderPage: React.FC<SmartReorderPageProps> = ({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState<boolean>(false);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
-    }, 3500);
-  }, []);
+  const [visibleCount, setVisibleCount] = useState<number>(35);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -65,9 +61,13 @@ export const SmartReorderPage: React.FC<SmartReorderPageProps> = ({
   useEffect(() => {
     const t = window.setTimeout(() => {
       void fetchData();
-    }, 150);
+    }, 140);
     return () => window.clearTimeout(t);
   }, [fetchData]);
+
+  useEffect(() => {
+    setVisibleCount(35);
+  }, [selectedStoreId, selectedCategory, searchQuery]);
 
   const chartData = useMemo(() => {
     if (!data) return [];
@@ -75,8 +75,6 @@ export const SmartReorderPage: React.FC<SmartReorderPageProps> = ({
       category: c.category,
       "Mevcut Ort. Sipariş": Number(c.avg_current_order.toFixed(1)),
       "Önerilen Newsvendor": Number(c.avg_recommended_order.toFixed(1)),
-      savingsTl: c.monthly_savings_tl,
-      co2Kg: c.monthly_co2_saved_kg,
     }));
   }, [data]);
 
@@ -90,13 +88,17 @@ export const SmartReorderPage: React.FC<SmartReorderPageProps> = ({
         note: reset ? "Sipariş onayı geri alındı" : "Newsvendor sipariş planı onaylandı",
       });
       await fetchData();
+      const cleanName = formatProductNameTr(item.product_name);
       showToast(
         reset
-          ? `${item.product_name} sipariş onayı geri alındı.`
-          : `${item.product_name} için ${item.recommended_order_qty} adetlik sipariş planı onaylandı.`
+          ? `${cleanName} sipariş onayı geri alındı.`
+          : `${cleanName} için ${item.recommended_order_qty} adetlik sipariş planı onaylandı.`,
+        reset ? "info" : "success"
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sipariş onayı başarısız.");
+      const msg = err instanceof Error ? err.message : "Sipariş onayı başarısız.";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setBusyKey(null);
     }
@@ -113,29 +115,28 @@ export const SmartReorderPage: React.FC<SmartReorderPageProps> = ({
       await fetchData();
       showToast(`${res.affected_count} ürün-şube sipariş planı onaylandı.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Toplu onay başarısız.");
+      const msg = err instanceof Error ? err.message : "Toplu onay başarısız.";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setBulkBusy(false);
     }
   };
 
+  const kpis = data?.kpis;
+  const visibleItems = (data?.items ?? []).slice(0, visibleCount);
+
   return (
     <div className="space-y-6">
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#1F4D36] text-[#FBF6EC] px-5 py-3.5 rounded-[14px] shadow-lg border border-[#8FD3A8]/30 flex items-center gap-2.5 text-[14px] font-bold">
-          <CheckCircle2 className="w-4 h-4 text-[#8FD3A8] shrink-0" />
-          <span>{toast}</span>
-        </div>
-      )}
-
       {/* Başlık */}
-      <section className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[28px] md:text-[32px] font-extrabold text-[#1F4D36] leading-tight">
-            İsrafı kaynağında önleyelim
+          <h1 className="font-serif text-[28px] font-semibold tracking-tight text-[#12261C] leading-tight">
+            Akıllı Yeniden Sipariş
           </h1>
-          <p className="text-[15px] font-medium text-[#4A5A50] mt-1">
-            Perishable Newsvendor modeli ve RL indirim kurtarma oranları ile her şube-ürün için optimum sipariş miktarı (Q*) ve yeniden sipariş noktası (ROP).
+          <p className="text-[13.5px] text-[#52645B] mt-1">
+            Perishable Newsvendor kritik fraktili ve koli kısıtlarıyla her şube-ürün için optimum
+            sipariş miktarı (Q*) ve yeniden sipariş noktası (ROP).
           </p>
         </div>
 
@@ -143,329 +144,339 @@ export const SmartReorderPage: React.FC<SmartReorderPageProps> = ({
           type="button"
           disabled={bulkBusy || !data || data.items.length === 0}
           onClick={() => void handleApproveAllFiltered()}
-          className="eq-btn-primary px-5 text-[14px] disabled:opacity-50"
+          className="eq-btn-primary px-4 text-[13px] disabled:opacity-45"
         >
           {bulkBusy
             ? "Onaylanıyor..."
-            : `Filtrelenen planı onayla (${data ? data.items.length : 0} SKU)`}
+            : `Filtrelenen Planı Onayla (${data ? data.items.length : 0})`}
         </button>
-      </section>
+      </div>
 
       {error && (
-        <div className="bg-[#FDE3CC] border border-[#C2410C]/30 text-[#8A3F05] rounded-[16px] px-5 py-4 text-[14px] font-bold">
+        <div className="bg-[#FDF0EC] border border-[#B93815]/30 text-[#B93815] rounded-[10px] px-4 py-3 text-[13px] font-medium">
           {error}
         </div>
       )}
 
-      {/* 4 KPI Kartı */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          label="Ortalama sipariş değişimi"
-          value={data ? formatSignedPct(data.kpis.avg_qty_change_pct, 2) : "—"}
-          sublabel={
-            data
-              ? `${formatNumber(data.kpis.total_pairs)} şube-ürün çifti optimize edildi`
-              : "Yükleniyor..."
-          }
-          badgeText="Newsvendor"
-          badgeTone="mint"
-        />
-        <KpiCard
-          label="Aylık önlenen fire"
-          value={data ? `${formatNumber(data.kpis.total_monthly_waste_saved, 0)} adet` : "—"}
-          accent="green"
-          sublabel="Fazla sipariş kaynaklı çöpü önleme"
-        />
-        <KpiCard
-          label="Aylık beklenen tasarruf"
-          value={data ? formatTL(data.kpis.total_monthly_savings_tl) : "—"}
-          accent="green"
-          sublabel="Satın alma ve imha maliyeti kazancı"
-        />
-        <KpiCard
-          label="Aylık önlenen CO₂e"
-          value={
-            data
-              ? `${formatNumber(data.kpis.total_monthly_co2_saved_kg / 1000, 1)} ton`
-              : "—"
-          }
-          accent="green"
-          sublabel={
-            data
-              ? `${formatNumber(data.kpis.total_monthly_co2_saved_kg, 0)} kg CO₂e · ${data.kpis.approved_count} onaylı`
-              : ""
-          }
-          badgeText="ESG"
-          badgeTone="mint"
-        />
-      </section>
-
-      {/* Kategori Karşılaştırma Grafiği + Tasarruf Özeti */}
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="eq-card p-6 lg:col-span-2">
-          <div className="mb-4">
-            <h2 className="text-[18px] font-extrabold text-[#1F4D36]">
-              Kategori Bazlı Ortalama Sipariş: Mevcut vs Önerilen (Adet)
-            </h2>
-            <p className="text-[13px] font-semibold text-[#4A5A50]">
-              Yüksek fireli kategorilerde sipariş miktarı kontrollü biçimde aşağı çekilirken kritik stokout korunur.
-            </p>
+      {/* Tek Yatay Hairline Metrik Şeridi */}
+      {loading && !data ? (
+        <SkeletonMetricStrip count={4} />
+      ) : (
+        <section className="bg-white border border-[#E4DFD3] rounded-[12px] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E4DFD3]">
+          <div className="p-5">
+            <div className="text-[12px] font-medium text-[#52645B]">
+              Ortalama Sipariş Kalibrasyonu
+            </div>
+            <div className="font-mono text-[26px] font-semibold text-[#1B4332] eq-num mt-1 leading-none">
+              {kpis ? formatSignedPct(kpis.avg_qty_change_pct, 2) : "—"}
+            </div>
+            <div className="text-[12px] text-[#52645B] mt-2">
+              {kpis ? `${formatNumber(kpis.total_pairs)} SKU-şube çifti` : ""}
+            </div>
           </div>
-          <div className="h-[290px] w-full min-w-0">
-            <ResponsiveContainer width="100%" height={290}>
-              <BarChart
-                data={chartData}
-                margin={{ top: 8, right: 16, left: 0, bottom: 8 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#EADFC8" />
-                <XAxis
-                  dataKey="category"
-                  tick={{ fill: "#4A5A50", fontSize: 12, fontWeight: 700 }}
-                  interval={0}
-                  angle={-10}
-                  textAnchor="end"
-                  height={50}
-                />
-                <YAxis tick={{ fill: "#4A5A50", fontSize: 12, fontWeight: 700 }} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 13, fontWeight: 700 }} />
-                <Bar
-                  dataKey="Mevcut Ort. Sipariş"
-                  fill="#D6C7A9"
-                  radius={[8, 8, 0, 0]}
-                  isAnimationActive={false}
-                />
-                <Bar
-                  dataKey="Önerilen Newsvendor"
-                  fill="#2F7D4F"
-                  radius={[8, 8, 0, 0]}
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
 
-        <div className="eq-card p-6 flex flex-col justify-between">
-          <div>
-            <h2 className="text-[18px] font-extrabold text-[#1F4D36] mb-3">
-              Kategori Tasarruf Dağılımı
-            </h2>
-            <div className="space-y-3">
-              {(data?.category_summary ?? []).map((cat) => (
+          <div className="p-5">
+            <div className="text-[12px] font-medium text-[#52645B]">
+              Aylık Önlenen Fire
+            </div>
+            <div className="font-mono text-[26px] font-semibold text-[#12261C] eq-num mt-1 leading-none">
+              {kpis ? `${formatNumber(kpis.total_monthly_waste_saved, 0)} ad` : "—"}
+            </div>
+            <div className="text-[12px] text-[#52645B] mt-2">
+              Kaynakta fazla sipariş kesintisi
+            </div>
+          </div>
+
+          <div className="p-5">
+            <div className="text-[12px] font-medium text-[#52645B]">
+              Aylık Finansal Tasarruf
+            </div>
+            <div className="font-mono text-[26px] font-semibold text-[#1B4332] eq-num mt-1 leading-none">
+              {kpis ? formatTL(kpis.total_monthly_savings_tl, 0) : "—"}
+            </div>
+            <div className="text-[12px] text-[#52645B] mt-2">
+              {kpis ? `${formatNumber(kpis.approved_count)} plan onaylandı` : ""}
+            </div>
+          </div>
+
+          <div className="p-5">
+            <div className="text-[12px] font-medium text-[#52645B]">
+              Aylık Önlenen Karbon
+            </div>
+            <div className="font-mono text-[26px] font-semibold text-[#2D6A4F] eq-num mt-1 leading-none">
+              {kpis
+                ? `${formatNumber(kpis.total_monthly_co2_saved_kg / 1000, 1)} ton`
+                : "—"}
+            </div>
+            <div className="text-[12px] text-[#52645B] mt-2">
+              {kpis
+                ? `${formatNumber(kpis.total_monthly_co2_saved_kg, 0)} kg CO₂e / ay`
+                : ""}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Kategori Karşılaştırma Grafiği + Özet Tablo */}
+      {data && chartData.length > 0 && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 bg-white border border-[#E4DFD3] rounded-[12px] p-5 min-w-0">
+            <div className="mb-3">
+              <h2 className="font-serif text-[18px] font-semibold text-[#12261C]">
+                Kategori Bazlı Sipariş Kalibrasyonu
+              </h2>
+              <p className="text-[12.5px] text-[#52645B]">
+                Mevcut ortalama sipariş alışkanlığı ile önerilen optimum Q* karşılaştırması (adet).
+              </p>
+            </div>
+            <div className="h-[250px] w-full min-w-0">
+              <ResponsiveContainer width="100%" height={250}>
+                <BarChart data={chartData} barGap={6}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E4DFD3" vertical={false} />
+                  <XAxis
+                    dataKey="category"
+                    tick={{ fill: "#52645B", fontSize: 11 }}
+                    axisLine={{ stroke: "#E4DFD3" }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fill: "#52645B", fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar
+                    dataKey="Mevcut Ort. Sipariş"
+                    fill="#D6CFC0"
+                    radius={[4, 4, 0, 0]}
+                    isAnimationActive={false}
+                  />
+                  <Bar
+                    dataKey="Önerilen Newsvendor"
+                    fill="#1B4332"
+                    radius={[4, 4, 0, 0]}
+                    isAnimationActive={false}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-white border border-[#E4DFD3] rounded-[12px] p-5 flex flex-col justify-between">
+            <div>
+              <h2 className="font-serif text-[18px] font-semibold text-[#12261C]">
+                Kategori Tasarruf Dağılımı
+              </h2>
+              <p className="text-[12.5px] text-[#52645B] mb-3">
+                Aylık finansal ve karbon kazanımının kategori kırılımı.
+              </p>
+            </div>
+
+            <div className="divide-y divide-[#E4DFD3] text-[12.5px]">
+              {data.category_summary.map((c) => (
                 <div
-                  key={cat.category}
-                  className="bg-[#FBF6EC] border border-[#EADFC8] rounded-[14px] p-3 flex items-center justify-between gap-2"
+                  key={c.category}
+                  className="py-2.5 flex items-center justify-between gap-2"
                 >
                   <div>
-                    <div className="text-[14px] font-extrabold text-[#1F4D36]">
-                      {cat.category}
-                    </div>
-                    <div className="text-[12px] font-semibold text-[#4A5A50]">
-                      {formatSignedPct(cat.avg_qty_change_pct, 1)} ·{" "}
-                      {formatNumber(cat.monthly_co2_saved_kg, 0)} kg CO₂e
+                    <div className="font-semibold text-[#12261C]">{c.category}</div>
+                    <div className="text-[11.5px] text-[#52645B] font-mono eq-num">
+                      {formatSignedPct(c.avg_qty_change_pct, 1)} ·{" "}
+                      {formatNumber(c.monthly_co2_saved_kg, 0)} kg CO₂e
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-[15px] font-extrabold text-[#2F7D4F]">
-                      {formatTL(cat.monthly_savings_tl)}
-                    </div>
-                    <div className="text-[11px] font-bold text-[#4A5A50]">
-                      -{formatNumber(cat.monthly_waste_saved, 0)} adet/ay
-                    </div>
+                  <div className="font-mono font-semibold text-[#1B4332] eq-num">
+                    {formatTL(c.monthly_savings_tl, 0)}/ay
                   </div>
                 </div>
               ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* Filtre + SKU-Şube Tablosu */}
-      <section className="eq-card p-5 md:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[220px] max-w-md">
-            <Search className="w-4 h-4 text-[#4A5A50] absolute left-3.5 top-1/2 -translate-y-1/2" />
+      {/* Filtre Şeridi */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4DFD3] pb-3">
+        <div className="text-[13px] font-semibold text-[#12261C]">
+          SKU-Şube Sipariş Planı{" "}
+          <span className="font-mono text-[#52645B] font-normal eq-num">
+            ({data ? data.items.length : 0} kayıt)
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-[#52645B] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Ürün veya kategori ara..."
-              className="w-full min-h-[44px] pl-10 pr-4 rounded-[12px] bg-[#FBF6EC] border border-[#EADFC8] text-[14px] font-semibold text-[#1F4D36] focus:outline-none focus:border-[#2F7D4F]"
+              className="h-9 w-56 pl-8 pr-3 rounded-[8px] bg-white border border-[#E4DFD3] text-[12.5px] text-[#12261C] focus:outline-none focus:border-[#1B4332]"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory(null)}
-              className={`px-3 py-1.5 rounded-full text-[13px] font-bold ${
-                selectedCategory === null
-                  ? "bg-[#1F4D36] text-[#FBF6EC]"
-                  : "bg-[#FBF6EC] text-[#4A5A50] border border-[#EADFC8]"
-              }`}
-            >
-              Tüm Kategoriler
-            </button>
+          <select
+            aria-label="Kategori filtresi"
+            value={selectedCategory ?? ""}
+            onChange={(e) => setSelectedCategory(e.target.value || null)}
+            className="h-9 px-3 rounded-[8px] bg-white border border-[#E4DFD3] text-[12.5px] font-medium text-[#12261C] focus:outline-none focus:border-[#1B4332] cursor-pointer"
+          >
+            <option value="">Tüm Kategoriler</option>
             {(data?.categories ?? []).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() =>
-                  setSelectedCategory((prev) => (prev === cat ? null : cat))
-                }
-                className={`px-3 py-1.5 rounded-full text-[13px] font-bold ${
-                  selectedCategory === cat
-                    ? "bg-[#1F4D36] text-[#FBF6EC]"
-                    : "bg-[#FBF6EC] text-[#4A5A50] border border-[#EADFC8]"
-                }`}
-              >
+              <option key={cat} value={cat}>
                 {cat}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
         </div>
+      </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[880px]">
-            <thead>
-              <tr className="border-b border-[#EADFC8] text-[12px] font-extrabold uppercase tracking-wider text-[#4A5A50]">
-                <th className="py-3 pr-3">Ürün &amp; Şube</th>
-                <th className="py-3 px-3 text-right">Mevcut Ort.</th>
-                <th className="py-3 px-3 text-right">Önerilen Q*</th>
-                <th className="py-3 px-3 text-right">ROP</th>
-                <th className="py-3 px-3 text-right">Değişim</th>
-                <th className="py-3 px-3 text-right">Geçmiş Fire</th>
-                <th className="py-3 px-3 text-right">Aylık Tasarruf</th>
-                <th className="py-3 pl-3 text-right">Aksiyon</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EADFC8]/80 text-[14px]">
-              {loading && !data ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-[#4A5A50] font-bold">
-                    Sipariş önerileri yükleniyor...
-                  </td>
+      {/* 252 SKU Tablosu */}
+      {loading && !data ? (
+        <SkeletonRows rows={8} columns={7} />
+      ) : (
+        <div className="bg-white border border-[#E4DFD3] rounded-[12px] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[820px]">
+              <thead>
+                <tr className="border-b border-[#E4DFD3] bg-[#F8F6F1]/70 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#52645B]">
+                  <th className="py-3 pl-5 pr-3">Ürün &amp; Şube</th>
+                  <th className="py-3 px-3 text-right">Mevcut Ort.</th>
+                  <th className="py-3 px-3 text-right">Önerilen Q*</th>
+                  <th className="py-3 px-3 text-right">Değişim</th>
+                  <th className="py-3 px-3 text-right">ROP</th>
+                  <th className="py-3 px-3 text-right">Geçmiş Fire</th>
+                  <th className="py-3 px-3 text-right">Aylık Tasarruf</th>
+                  <th className="py-3 pl-3 pr-5 text-right">Aksiyon</th>
                 </tr>
-              ) : (data?.items ?? []).length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-[#4A5A50] font-bold">
-                    Kayıt bulunamadı.
-                  </td>
-                </tr>
-              ) : (
-                (data?.items ?? []).map((item) => {
+              </thead>
+              <tbody className="divide-y divide-[#E4DFD3] text-[13px]">
+                {visibleItems.map((item) => {
                   const isApproved = item.manager_status === "APPROVED";
                   const isExpanded = expandedKey === item.entity_key;
+                  const isBusy = busyKey === item.entity_key;
                   return (
                     <React.Fragment key={item.entity_key}>
-                      <tr className="hover:bg-[#FBF6EC]/60 transition-colors">
-                        <td className="py-3.5 pr-3">
-                          <div className="font-extrabold text-[#1F4D36]">
-                            {item.product_name}
-                          </div>
-                          <div className="text-[12px] font-semibold text-[#4A5A50]">
-                            {item.store_label} · {item.category} · Raf ömrü{" "}
-                            {item.shelf_life_days} gün
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-3 text-right font-bold text-[#4A5A50]">
-                          {formatNumber(item.current_avg_order_qty, 1)}
-                        </td>
-                        <td className="py-3.5 px-3 text-right font-extrabold text-[#1F4D36]">
-                          {item.recommended_order_qty} adet
-                        </td>
-                        <td className="py-3.5 px-3 text-right font-bold text-[#4A5A50]">
-                          {item.recommended_reorder_point}
-                        </td>
-                        <td className="py-3.5 px-3 text-right">
-                          <span
-                            className={`inline-block px-2.5 py-0.5 rounded-full text-[12px] font-extrabold ${
-                              item.qty_change_pct < 0
-                                ? "bg-[#D9EFE1] text-[#1F4D36]"
-                                : item.qty_change_pct > 0
-                                ? "bg-[#FDE3CC] text-[#8A3F05]"
-                                : "bg-[#FBF6EC] text-[#4A5A50]"
-                            }`}
-                          >
-                            {formatSignedPct(item.qty_change_pct, 1)}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-3 text-right font-bold text-[#C2410C]">
-                          {formatPct(item.historical_waste_rate * 100, 1)}
-                        </td>
-                        <td className="py-3.5 px-3 text-right">
-                          <div className="font-extrabold text-[#2F7D4F]">
-                            {formatTL(item.expected_monthly_savings_tl)}
-                          </div>
-                          <div className="text-[11px] font-semibold text-[#4A5A50]">
-                            {formatNumber(item.expected_monthly_co2_saved_kg, 1)} kg CO₂e
-                          </div>
-                        </td>
-                        <td className="py-3.5 pl-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                      <tr className="hover:bg-[#F8F6F1]/70 transition-colors">
+                        <td className="py-3 pl-5 pr-3">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-[#12261C]">
+                              {formatProductNameTr(item.product_name)}
+                            </span>
                             <button
                               type="button"
                               onClick={() =>
-                                setExpandedKey((prev) =>
-                                  prev === item.entity_key ? null : item.entity_key
-                                )
+                                setExpandedKey(isExpanded ? null : item.entity_key)
                               }
-                              className="p-2 rounded-[10px] bg-[#FBF6EC] border border-[#EADFC8] text-[#4A5A50] hover:text-[#1F4D36]"
-                              title="Newsvendor gerekçesi"
+                              aria-label="Newsvendor gerekçesi"
+                              className="p-0.5 text-[#52645B] hover:text-[#1B4332]"
                             >
-                              <Info className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyKey === item.entity_key}
-                              onClick={() => void handleToggleApprove(item)}
-                              className={
-                                isApproved
-                                  ? "inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-[10px] bg-[#D9EFE1] text-[#1F4D36] text-[12px] font-extrabold"
-                                  : "eq-btn-primary px-3.5 !min-h-[38px] text-[12px]"
-                              }
-                            >
-                              {isApproved ? (
-                                <>
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-[#2F7D4F]" />
-                                  <span>Onaylandı</span>
-                                  <RotateCcw className="w-3 h-3 opacity-60 ml-0.5" />
-                                </>
-                              ) : (
-                                "Planı onayla"
-                              )}
+                              <Info className="w-3.5 h-3.5" />
                             </button>
                           </div>
+                          <div className="text-[11.5px] text-[#52645B]">
+                            {item.store_label} · {item.category} · Raf ömrü{" "}
+                            <span className="font-mono eq-num">{item.shelf_life_days}g</span>
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3 text-right font-mono eq-num text-[#52645B]">
+                          {formatNumber(item.current_avg_order_qty, 1)}
+                        </td>
+
+                        <td className="py-3 px-3 text-right font-mono font-semibold eq-num text-[#12261C]">
+                          {formatNumber(item.recommended_order_qty)}
+                        </td>
+
+                        <td
+                          className={`py-3 px-3 text-right font-mono font-semibold eq-num ${
+                            item.qty_change_pct < 0
+                              ? "text-[#2D6A4F]"
+                              : item.qty_change_pct > 0
+                              ? "text-[#D96B27]"
+                              : "text-[#52645B]"
+                          }`}
+                        >
+                          {formatSignedPct(item.qty_change_pct, 1)}
+                        </td>
+
+                        <td className="py-3 px-3 text-right font-mono eq-num text-[#12261C]">
+                          {formatNumber(item.recommended_reorder_point)}
+                        </td>
+
+                        <td className="py-3 px-3 text-right font-mono eq-num text-[#52645B]">
+                          {formatPct(item.historical_waste_rate * 100, 1)}
+                        </td>
+
+                        <td className="py-3 px-3 text-right font-mono font-semibold eq-num text-[#1B4332]">
+                          {formatTL(item.expected_monthly_savings_tl, 0)}
+                        </td>
+
+                        <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                          {isApproved ? (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleToggleApprove(item)}
+                              className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#2D6A4F] hover:text-[#12261C] px-2 py-1"
+                            >
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#2D6A4F]" />
+                              Onaylı
+                              <RotateCcw className="w-3 h-3 ml-0.5 text-[#52645B]" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleToggleApprove(item)}
+                              className="eq-btn-secondary px-3 !min-h-[30px] text-[12px] disabled:opacity-50"
+                            >
+                              {isBusy ? "..." : "Onayla"}
+                            </button>
+                          )}
                         </td>
                       </tr>
+
                       {isExpanded && (
-                        <tr className="bg-[#FBF6EC]">
-                          <td colSpan={8} className="px-4 py-3 text-[13px] text-[#1F4D36]">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span>
-                                <strong className="text-[#2F7D4F]">
-                                  Newsvendor Gerekçesi:
-                                </strong>{" "}
-                                {item.recommendation_reason_tr}
-                              </span>
-                              <span className="text-[12px] font-bold text-[#4A5A50]">
-                                Kritik Fraktil (CF): {item.critical_fractile.toFixed(3)} ·
-                                Stockout gün oranı:{" "}
-                                {formatPct(item.stockout_day_rate * 100, 1)}
-                              </span>
-                            </div>
+                        <tr className="bg-[#F8F6F1]">
+                          <td colSpan={8} className="px-5 py-3 text-[12.5px] text-[#52645B]">
+                            <strong className="text-[#12261C]">Newsvendor Gerekçesi:</strong>{" "}
+                            {item.recommendation_reason_tr} · Kritik Fraktil:{" "}
+                            <span className="font-mono font-semibold text-[#12261C] eq-num">
+                              {item.critical_fractile.toFixed(3)}
+                            </span>{" "}
+                            · Stoksuzluk günü:{" "}
+                            <span className="font-mono eq-num">
+                              {formatPct(item.stockout_day_rate * 100, 1)}
+                            </span>
                           </td>
                         </tr>
                       )}
                     </React.Fragment>
                   );
-                })
-              )}
-            </tbody>
-          </table>
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {(data?.items.length ?? 0) > visibleCount && (
+            <div className="border-t border-[#E4DFD3] px-5 py-3 flex items-center justify-between text-[12.5px] bg-[#F8F6F1]/50">
+              <span className="font-mono text-[#52645B] eq-num">
+                {visibleItems.length} / {data?.items.length ?? 0} SKU gösteriliyor
+              </span>
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + 40)}
+                className="font-semibold text-[#1B4332] hover:underline"
+              >
+                +40 SKU daha yükle
+              </button>
+            </div>
+          )}
         </div>
-      </section>
+      )}
     </div>
   );
 };
