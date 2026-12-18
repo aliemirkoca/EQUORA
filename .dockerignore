@@ -1,0 +1,17 @@
+.git
+.github
+.idea
+.vscode
+.pytest_cache
+__pycache__
+*.py[cod]
+.venv
+venv
+env
+.env
+*.log
+raw_data/
+docs/screenshots/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/

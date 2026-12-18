@@ -45,9 +45,9 @@ class DatabaseConfig:
 def load_db_config(env_path: Path = ENV_PATH) -> DatabaseConfig:
     """Proje kökündeki .env dosyasından PostgreSQL bağlantı bilgilerini yükler."""
     if env_path.exists():
-        load_dotenv(dotenv_path=env_path, override=True)
+        load_dotenv(dotenv_path=env_path, override=False)
     else:
-        load_dotenv(override=True)
+        load_dotenv(override=False)
 
     host = os.getenv("DB_HOST", "localhost")
     port_raw = os.getenv("DB_PORT", "5432")

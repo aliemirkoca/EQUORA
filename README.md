@@ -11,7 +11,10 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-REST_API-2F7D4F?style=for-the-badge&logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React_%2B_TypeScript-Vite_%2B_Tailwind-1F4D36?style=for-the-badge&logo=react&logoColor=8FD3A8)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-equora__db-2F7D4F?style=for-the-badge&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose_Ready-1F4D36?style=for-the-badge&logo=docker&logoColor=8FD3A8)
+[![CI](https://img.shields.io/github/actions/workflow/status/aliemirkoca/EQUORA/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/aliemirkoca/EQUORA/actions/workflows/ci.yml)
 ![Tests](https://img.shields.io/badge/pytest-28%2F28_Passing-2F7D4F?style=for-the-badge&logo=pytest&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-1F4D36?style=for-the-badge)](LICENSE)
 
 <br />
 
@@ -434,26 +437,32 @@ Perakende zincirlerinin parti ve SKT bazlı (*lot-level*) stok hareket verileri 
 
 ## 6. 3 Adımda Hızlı Başlangıç
 
-### Ön Koşullar
-- **Python 3.11+** (önerilen: `3.13`) ve **Node.js LTS**
-- *(Opsiyonel)* Yerel PostgreSQL `equora_db` — kurulu değilse sistem otomatik yerel Parquet fallback ile çalışır.
+### Seçenek A — Tek Komutla Docker Compose (Önerilen · Production Ready)
+PostgreSQL 16 veritabanını, otomatik Parquet bootstrap'ini, FastAPI backend'ini (CPU-only PyTorch + `libgomp1`) ve Nginx SPA frontend'ini tek komutla ayağa kaldırır:
 
-### Adım 1 — Bağımlılıkları Kurun
 ```powershell
+docker compose up --build
+```
+- **Uygulama (Anasayfa / Müşteri QR / Market Paneli / Doğrulama):** `http://localhost:8080`
+  - `/`, `/musteri`, `/market`, `/dogrula`
+- **FastAPI OpenAPI (`/docs`):** `http://localhost:8000/docs`
+- **Port özelleştirme:** `EQUORA_PORT=80 docker compose up --build` (veya `.env` üzerinden `EQUORA_PORT` / `BACKEND_PORT`).
+- **Temiz kapatma:** `docker compose down` *(PostgreSQL verileri `equora_pgdata` volume'ünde kalıcı korunur; ikinci açılış `< 2 sn` sürer).*
+
+### Seçenek B — Yerel Geliştirme Ortamı (`start_equora.ps1`)
+- **Ön Koşullar:** **Python 3.11+** (önerilen: `3.13`), **Node.js LTS** ve *(opsiyonel)* yerel PostgreSQL `equora_db` (kurulu değilse sistem otomatik yerel Parquet fallback ile çalışır).
+
+```powershell
+# 1) Bağımlılıkları kurun
 pip install -r requirements.txt
 cd frontend
 npm.cmd install
 cd ..
-```
 
-### Adım 2 — *(Opsiyonel)* Veritabanını Başlatın
-`.env` dosyasında yerel PostgreSQL bilgilerini tanımlayıp şemayı oluşturabilirsiniz:
-```powershell
+# 2) (Opsiyonel) Yerel PostgreSQL şemasını oluşturun
 python db/init_db.py
-```
 
-### Adım 3 — Tek Komutla Başlatın (`start_equora.ps1`)
-```powershell
+# 3) Tek komutla başlatın
 .\start_equora.ps1 -OpenBrowser
 ```
 - **Anasayfa Vitrini:** `http://localhost:5173/`
@@ -480,19 +489,23 @@ python -m src.digital_twin.retrain_closed_loop --days 60 --split-day 30
 
 ```text
 EQUORA/
+├── .github/workflows/ci.yml            # GitHub Actions CI (backend-tests, frontend-build, docker-build)
 ├── docs/
 │   ├── API.md                          # Statik REST API dokümantasyonu (27 uç nokta)
 │   ├── assets/equora-banner.svg        # Özel marka kapak görseli
 │   └── screenshots/                    # 13 adet gerçek canlı uygulama ekran görüntüsü (4 yüzey + XAI, Kasiyer QR, A4 dMRV)
-├── db/                                 # PostgreSQL şeması (schema.sql) ve init_db.py
+├── db/                                 # PostgreSQL şeması (schema.sql), init_db.py ve idempotent docker_bootstrap.py
 ├── data/                               # İşlenmiş Parquet ara çıktıları (ml, rl, inventory, digital_twin, ui)
 ├── models/                             # hurdle_v1/, hurdle_v2_adapted/, rl_pricing_v1/
 ├── reports/                            # Tüm fazların doğrulanmış JSON & Markdown raporları
 ├── src/                                # data_pipeline, ml_pipeline, explainability, rl_pricing, inventory_opt, donation_matching, digital_twin, api
-├── frontend/                           # React + Vite + TypeScript + Tailwind + Recharts + Leaflet + qrcode.react (4 yüzey + A4 PDF dMRV)
-├── scripts/capture_screenshots.py      # Tekrar üretilebilir 13-ekran görüntüsü yakalama aracı
+├── frontend/                           # React + Vite + TypeScript + Tailwind + Nginx Dockerfile & reverse proxy
+├── scripts/                            # docker_entrypoint.sh ve 13-ekran görüntüsü yakalama aracı
 ├── tests/                              # test_api.py, test_carbon_certificates.py, test_customer_qr.py, test_donation_matching.py, test_ml_pipeline.py, test_rl_and_twin.py
-├── start_equora.ps1                    # Windows PowerShell tek komut başlatıcı
+├── Dockerfile                          # Backend production imajı (Python 3.12-slim + libgomp1 + CPU-only PyTorch)
+├── docker-compose.yml                  # 3 servisli production orkestrasyon (db + backend + frontend)
+├── start_equora.ps1                    # Windows PowerShell yerel tek komut başlatıcı
+├── LICENSE                             # MIT Lisansı
 ├── EQUORA_mimari.md                    # Matematiksel & sistem mimarisi teknik dokümantasyonu (Bölüm 1–14)
 └── README.md                           # Proje vitrini (bu dosya)
 ```

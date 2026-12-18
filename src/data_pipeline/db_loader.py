@@ -38,9 +38,9 @@ class PostgresConnectionConfig:
     def from_env(cls, env_path: Path | str = DEFAULT_ENV_PATH) -> PostgresConnectionConfig:
         env_file = Path(env_path)
         if env_file.exists():
-            load_dotenv(dotenv_path=env_file, override=True)
+            load_dotenv(dotenv_path=env_file, override=False)
         else:
-            load_dotenv(override=True)
+            load_dotenv(override=False)
 
         return cls(
             host=os.getenv("DB_HOST", "localhost"),
