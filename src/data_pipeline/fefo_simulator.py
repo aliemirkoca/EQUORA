@@ -17,8 +17,9 @@ Not: Yalnızca Polars (LazyFrame / scan_parquet / scan_csv) ve NumPy kullanır.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
+import json
 from pathlib import Path
 
 import numpy as np
@@ -33,6 +34,7 @@ DEFAULT_MARKDOWN_CSV = (
 DEFAULT_GROCERY_CSV = (
     PROJECT_ROOT / "raw_data" / "grocery_inventory" / "Grocery_Inventory_and_Sales_Dataset.csv"
 )
+DEFAULT_PROFILE_CACHE = PROJECT_ROOT / "data" / "processed" / "demand_profile_cache.json"
 
 TR_TZ = timezone(timedelta(hours=3))
 
@@ -64,6 +66,52 @@ class StatisticalDemandProfile:
     markdown_tier_lifts: dict[float, float] = field(default_factory=dict)
     reorder_profiles: dict[str, CategoryReorderProfile] = field(default_factory=dict)
 
+    def to_dict(self) -> dict[str, object]:
+        """Profili JSON serileştirilebilir sözlüğe çevirir."""
+        return {
+            "daily_sale_mean": self.daily_sale_mean,
+            "daily_sale_std": self.daily_sale_std,
+            "daily_sale_cv": self.daily_sale_cv,
+            "zero_sale_prob": self.zero_sale_prob,
+            "weekday_multiplier": self.weekday_multiplier,
+            "weekend_multiplier": self.weekend_multiplier,
+            "weather_shock_prob": self.weather_shock_prob,
+            "weather_shock_multiplier": self.weather_shock_multiplier,
+            "holiday_multiplier": self.holiday_multiplier,
+            "hourly_sale_probs": list(self.hourly_sale_probs),
+            "markdown_elasticity": self.markdown_elasticity,
+            "markdown_tier_lifts": {str(k): float(v) for k, v in self.markdown_tier_lifts.items()},
+            "reorder_profiles": {k: asdict(v) for k, v in self.reorder_profiles.items()},
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, object]) -> "StatisticalDemandProfile":
+        """Önceden çıkarılmış JSON profil önbelleğinden nesne oluşturur."""
+        raw_tiers = payload.get("markdown_tier_lifts") or {}
+        raw_reorders = payload.get("reorder_profiles") or {}
+        return cls(
+            daily_sale_mean=float(payload["daily_sale_mean"]),
+            daily_sale_std=float(payload["daily_sale_std"]),
+            daily_sale_cv=float(payload["daily_sale_cv"]),
+            zero_sale_prob=float(payload["zero_sale_prob"]),
+            weekday_multiplier=float(payload["weekday_multiplier"]),
+            weekend_multiplier=float(payload["weekend_multiplier"]),
+            weather_shock_prob=float(payload["weather_shock_prob"]),
+            weather_shock_multiplier=float(payload["weather_shock_multiplier"]),
+            holiday_multiplier=float(payload["holiday_multiplier"]),
+            hourly_sale_probs=[float(x) for x in payload["hourly_sale_probs"]],  # type: ignore[union-attr]
+            markdown_elasticity=float(payload["markdown_elasticity"]),
+            markdown_tier_lifts={float(k): float(v) for k, v in raw_tiers.items()},  # type: ignore[union-attr]
+            reorder_profiles={
+                str(k): CategoryReorderProfile(
+                    reorder_level_ratio=float(v["reorder_level_ratio"]),
+                    reorder_qty_ratio=float(v["reorder_qty_ratio"]),
+                    turnover_rate=float(v["turnover_rate"]),
+                )
+                for k, v in raw_reorders.items()  # type: ignore[union-attr]
+            },
+        )
+
 
 @dataclass
 class InventoryBatch:
@@ -91,10 +139,12 @@ class DemandProfileExtractor:
         fresh_parquet_path: Path | str = DEFAULT_FRESH_PARQUET,
         markdown_csv_path: Path | str = DEFAULT_MARKDOWN_CSV,
         grocery_csv_path: Path | str = DEFAULT_GROCERY_CSV,
+        cache_path: Path | str = DEFAULT_PROFILE_CACHE,
     ) -> None:
         self.fresh_parquet_path = Path(fresh_parquet_path)
         self.markdown_csv_path = Path(markdown_csv_path)
         self.grocery_csv_path = Path(grocery_csv_path)
+        self.cache_path = Path(cache_path)
 
     def _extract_fresh_retail(self) -> dict[str, object]:
         """FreshRetailNet-50K Parquet verisinden talep, takvim, hava ve saatlik profil çıkarır."""
@@ -260,13 +310,28 @@ class DemandProfileExtractor:
             for eq_cat, g_cat in self.EQUORA_TO_GROCERY_MAP.items()
         }
 
-    def extract(self) -> StatisticalDemandProfile:
-        """Tüm dış veri setlerinden istatistiksel profilleri tek seferde çıkarır."""
+    def extract(self, *, save_cache: bool = False) -> StatisticalDemandProfile:
+        """Tüm dış veri setlerinden istatistiksel profilleri çıkarır.
+
+        Ham dış veri setleri (raw_data/) Docker / CI gibi hafif ortamlarda
+        bulunmadığında, önceden aynı ham verilerden çıkarılmış olan
+        data/processed/demand_profile_cache.json önbelleğinden deterministik
+        olarak yükleme yapar.
+        """
+        raw_ready = (
+            self.fresh_parquet_path.exists()
+            and self.markdown_csv_path.exists()
+            and self.grocery_csv_path.exists()
+        )
+        if not raw_ready and self.cache_path.exists():
+            payload = json.loads(self.cache_path.read_text(encoding="utf-8"))
+            return StatisticalDemandProfile.from_dict(payload)
+
         fresh = self._extract_fresh_retail()
         elasticity, tier_lifts = self._extract_markdown_elasticity()
         reorder_profiles = self._extract_reorder_profiles()
 
-        return StatisticalDemandProfile(
+        profile = StatisticalDemandProfile(
             daily_sale_mean=float(fresh["daily_sale_mean"]),
             daily_sale_std=float(fresh["daily_sale_std"]),
             daily_sale_cv=float(fresh["daily_sale_cv"]),
@@ -281,6 +346,13 @@ class DemandProfileExtractor:
             markdown_tier_lifts=tier_lifts,
             reorder_profiles=reorder_profiles,
         )
+        if save_cache:
+            self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+            self.cache_path.write_text(
+                json.dumps(profile.to_dict(), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+        return profile
 
 
 @dataclass(frozen=True)

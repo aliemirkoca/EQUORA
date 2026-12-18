@@ -1,0 +1,76 @@
+{
+  "daily_sale_mean": 0.9985912860000004,
+  "daily_sale_std": 1.4067375825269162,
+  "daily_sale_cv": 1.25,
+  "zero_sale_prob": 0.04461333333333333,
+  "weekday_multiplier": 0.9232,
+  "weekend_multiplier": 1.1921,
+  "weather_shock_prob": 0.1,
+  "weather_shock_multiplier": 0.85,
+  "holiday_multiplier": 1.2688,
+  "hourly_sale_probs": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.10786172540085864,
+    0.12433593810391172,
+    0.11536986838128448,
+    0.08312991059577501,
+    0.06302848022739926,
+    0.05860566537245756,
+    0.06882121294256505,
+    0.08884469480365878,
+    0.09378384739844114,
+    0.06865582452051217,
+    0.04511203057010515,
+    0.03483292755268908,
+    0.02944798397923449,
+    0.018169890151107482,
+    0.0,
+    0.0
+  ],
+  "markdown_elasticity": 1.0174,
+  "markdown_tier_lifts": {
+    "0.0": 1.0,
+    "0.15": 1.1526,
+    "0.3": 1.3052,
+    "0.5": 1.5087
+  },
+  "reorder_profiles": {
+    "Süt & Süt Ürünleri": {
+      "reorder_level_ratio": 0.8597,
+      "reorder_qty_ratio": 0.8596,
+      "turnover_rate": 55.0
+    },
+    "Fırın & Unlu Mamul": {
+      "reorder_level_ratio": 0.8238,
+      "reorder_qty_ratio": 0.8912,
+      "turnover_rate": 49.5
+    },
+    "Et & Tavuk": {
+      "reorder_level_ratio": 0.921,
+      "reorder_qty_ratio": 0.9344,
+      "turnover_rate": 52.0
+    },
+    "Şarküteri": {
+      "reorder_level_ratio": 0.8597,
+      "reorder_qty_ratio": 0.8596,
+      "turnover_rate": 55.0
+    },
+    "Meyve & Sebze": {
+      "reorder_level_ratio": 0.8514,
+      "reorder_qty_ratio": 0.8136,
+      "turnover_rate": 50.0
+    },
+    "Hazır Gıda": {
+      "reorder_level_ratio": 0.8238,
+      "reorder_qty_ratio": 0.8912,
+      "turnover_rate": 49.5
+    }
+  }
+}
