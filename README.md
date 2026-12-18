@@ -502,7 +502,7 @@ EQUORA/
 ├── frontend/                           # React + Vite + TypeScript + Tailwind + Nginx Dockerfile & reverse proxy
 ├── scripts/                            # docker_entrypoint.sh ve 13-ekran görüntüsü yakalama aracı
 ├── tests/                              # test_api.py, test_carbon_certificates.py, test_customer_qr.py, test_donation_matching.py, test_ml_pipeline.py, test_rl_and_twin.py
-├── Dockerfile                          # Backend production imajı (Python 3.12-slim + libgomp1 + CPU-only PyTorch)
+├── Dockerfile                          # Backend production imajı (Python 3.13-slim + libgomp1 + CPU-only PyTorch)
 ├── docker-compose.yml                  # 3 servisli production orkestrasyon (db + backend + frontend)
 ├── start_equora.ps1                    # Windows PowerShell yerel tek komut başlatıcı
 ├── LICENSE                             # MIT Lisansı

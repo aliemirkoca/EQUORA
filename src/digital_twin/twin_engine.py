@@ -748,7 +748,15 @@ class EquoraDigitalTwin:
         ref_pr_auc = float(eval_rep["test_classification_dte_ge_2"]["optimal_theta"]["pr_auc"])
 
         hurdle_model = EquoraHurdleModel.load(ml_config)
-        ppo_model = MaskablePPO.load(str(rl_config.ppo_model_path), device="cpu")
+        ppo_model = MaskablePPO.load(
+            str(rl_config.ppo_model_path),
+            device="cpu",
+            custom_objects={
+                "learning_rate": 0.0,
+                "lr_schedule": lambda _: 0.0,
+                "clip_range": lambda _: 0.2,
+            },
+        )
         profile = DemandProfileExtractor().extract()
         demand_model = CounterfactualDemandModel(rl_config, profile=profile)
 

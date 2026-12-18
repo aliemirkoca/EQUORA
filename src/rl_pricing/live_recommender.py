@@ -248,7 +248,15 @@ class LiveDiscountRecommender:
         write_to_postgres: bool | None = None,
     ) -> LiveDiscountRecommendationResult:
         """Canlı aktif partiler için RL indirim oranını, TreeSHAP nedenlerini ve gerekçeyi üretir."""
-        model = ppo_model or MaskablePPO.load(str(self.rl_config.ppo_model_path))
+        model = ppo_model or MaskablePPO.load(
+            str(self.rl_config.ppo_model_path),
+            device="cpu",
+            custom_objects={
+                "learning_rate": 0.0,
+                "lr_schedule": lambda _: 0.0,
+                "clip_range": lambda _: 0.2,
+            },
+        )
         hurdle = hurdle_model or EquoraHurdleModel.load(self.ml_config)
         dm = demand_model or CounterfactualDemandModel(self.rl_config)
 
