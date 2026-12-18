@@ -438,15 +438,17 @@ Perakende zincirlerinin parti ve SKT bazlı (*lot-level*) stok hareket verileri 
 ## 6. 3 Adımda Hızlı Başlangıç
 
 ### Seçenek A — Tek Komutla Docker Compose (Önerilen · Production Ready)
-PostgreSQL 16 veritabanını, otomatik Parquet bootstrap'ini, FastAPI backend'ini (CPU-only PyTorch + `libgomp1`) ve Nginx SPA frontend'ini tek komutla ayağa kaldırır:
+PostgreSQL 16 veritabanını, otomatik Parquet bootstrap'ini, FastAPI backend'ini (CPU-only PyTorch + `libgomp1`) ve Nginx SPA frontend'ini harici `raw_data/` indirmeye gerek kalmadan (`demand_profile_cache.json` dahil) tek komutla ayağa kaldırır:
 
-```powershell
+```bash
 docker compose up --build
 ```
 - **Uygulama (Anasayfa / Müşteri QR / Market Paneli / Doğrulama):** `http://localhost:8080`
   - `/`, `/musteri`, `/market`, `/dogrula`
 - **FastAPI OpenAPI (`/docs`):** `http://localhost:8000/docs`
-- **Port özelleştirme:** `EQUORA_PORT=80 docker compose up --build` (veya `.env` üzerinden `EQUORA_PORT` / `BACKEND_PORT`).
+- **Ortam & port özelleştirme:** Tüm değişkenler için [`.env.example`](.env.example) dosyasına bakın; farklı bir portta başlatmak için:
+  - **Linux / macOS (Bash):** `EQUORA_PORT=80 docker compose up --build`
+  - **Windows (PowerShell):** `$env:EQUORA_PORT=80; docker compose up --build`
 - **Temiz kapatma:** `docker compose down` *(PostgreSQL verileri `equora_pgdata` volume'ünde kalıcı korunur; ikinci açılış `< 2 sn` sürer).*
 
 ### Seçenek B — Yerel Geliştirme Ortamı (`start_equora.ps1`)
@@ -504,6 +506,7 @@ EQUORA/
 ├── tests/                              # test_api.py, test_carbon_certificates.py, test_customer_qr.py, test_donation_matching.py, test_ml_pipeline.py, test_rl_and_twin.py
 ├── Dockerfile                          # Backend production imajı (Python 3.13-slim + libgomp1 + CPU-only PyTorch)
 ├── docker-compose.yml                  # 3 servisli production orkestrasyon (db + backend + frontend)
+├── .env.example                        # PostgreSQL, port ve CORS ortam değişkeni şablonu
 ├── start_equora.ps1                    # Windows PowerShell yerel tek komut başlatıcı
 ├── LICENSE                             # MIT Lisansı
 ├── EQUORA_mimari.md                    # Matematiksel & sistem mimarisi teknik dokümantasyonu (Bölüm 1–14)
